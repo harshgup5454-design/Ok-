@@ -162,6 +162,12 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         private val _pendingAimTrainerOnReturn = MutableStateFlow(false)
         val pendingAimTrainerOnReturn: StateFlow<Boolean> = _pendingAimTrainerOnReturn.asStateFlow()
 
+        private val _isViewModelTelemetryActive = MutableStateFlow(false)
+
+        fun setViewModelTelemetryActive(active: Boolean) {
+            _isViewModelTelemetryActive.value = active
+        }
+
         private val _diagnosticLogs = MutableStateFlow<List<String>>(emptyList())
         val diagnosticLogs: StateFlow<List<String>> = _diagnosticLogs.asStateFlow()
 
@@ -480,7 +486,15 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         }
     }
 
-    private fun refreshPingNow() {
+    @Volatile
+    private var lastPingRefreshElapsedMs: Long = 0L
+
+    private fun refreshPingNow(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && lastPingRefreshElapsedMs > 0L && (now - lastPingRefreshElapsedMs) < 15_000L) {
+            return
+        }
+        lastPingRefreshElapsedMs = now
         serviceScope.launch {
             try {
                 val burst = NetworkMonitor.measurePingStability()
@@ -507,8 +521,9 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                         break
                     }
 
+                    val vmOwnsSessionTelemetry = _isViewModelTelemetryActive.value
                     val stats = withContext(Dispatchers.IO) {
-                        DeviceMonitor.getDeviceStats(applicationContext)
+                        DeviceMonitor.getDeviceStatsCached(applicationContext, maxAgeMs = 1500L)
                     }
                     memoryUsage = stats.memoryUsagePercent
                     availMemory = stats.availableMemoryGb
@@ -520,16 +535,20 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                     refreshRateHz = stats.displayRefreshRate
 
                     val reminderMins = OverlayPreferences.config.value.longSessionReminderMinutes
-                    val protection = GamingProtectionEngine.evaluate(
-                        stats = stats,
-                        longSessionThresholdMinutes = reminderMins
-                    )
+                    val autopilot = SmartGamingManager.autopilotState.value
+                    val protection = if (vmOwnsSessionTelemetry) {
+                        autopilot.protectionStatus
+                    } else {
+                        GamingProtectionEngine.evaluate(
+                            stats = stats,
+                            longSessionThresholdMinutes = reminderMins
+                        )
+                    }
                     protectionAlertHeadline = if (protection.overallSeverity != ProtectionSeverity.SAFE) {
                         protection.alerts.firstOrNull()?.title ?: protection.headline
                     } else null
 
-                    val autopilot = SmartGamingManager.autopilotState.value
-                    if (autopilot.isSessionActive) {
+                    if (autopilot.isSessionActive && !vmOwnsSessionTelemetry) {
                         val elapsedSec = if (autopilot.sessionStartTimeMs > 0L) {
                             ((System.currentTimeMillis() - autopilot.sessionStartTimeMs) / 1000L).toInt().coerceAtLeast(0)
                         } else autopilot.sessionDurationSeconds
@@ -547,7 +566,9 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                         launchMainDestination(ROUTE_AIM, AIM_TAB_TRAINER)
                     }
 
-                    if (firstPass || isSidebarOpen) {
+                    // Probe gateway ping only on first attach (user-triggered taps or panel open with cooldown handle refreshes)
+                    if (firstPass) {
+                        lastPingRefreshElapsedMs = android.os.SystemClock.elapsedRealtime()
                         val burst = NetworkMonitor.measurePingStability()
                         pingMs = burst.avgPing
                         jitterMs = burst.jitter
@@ -561,8 +582,8 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                 val baseCadence = SmartGamingManager.autopilotState.value.monitoringIntervalMs
                 val pollDelay = when {
                     isAimTrainerQueued -> 1500L
-                    isSidebarOpen -> baseCadence.coerceIn(3000L, 8000L)
-                    else -> baseCadence.coerceAtLeast(8000L)
+                    isSidebarOpen -> baseCadence.coerceIn(4000L, 8000L)
+                    else -> baseCadence.coerceAtLeast(10000L)
                 }
                 delay(pollDelay)
             }
@@ -685,7 +706,7 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         updateOverlayWindowParams(open = true, compact = isCompactMode)
         isSidebarOpen = true
         rootContainer?.updateTouchMode(open = true)
-        refreshPingNow()
+        refreshPingNow(force = false)
     }
 
     private fun closeSidebar() {
@@ -783,8 +804,8 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                     val overlayConfig by OverlayPreferences.config.collectAsState()
                     val autopilot by SmartGamingManager.autopilotState.collectAsState()
                     val autopilotLabel = when {
-                        autopilot.isSessionActive -> "Autopilot: ${autopilot.activeProfile.displayName}"
-                        autopilot.isAutopilotEnabled -> "Autopilot Armed"
+                        autopilot.isSessionActive -> "Profile: ${autopilot.activeProfile.displayName}"
+                        autopilot.isAutopilotEnabled -> "Profile Armed"
                         else -> "Manual Control"
                     }
                     val activeProfileShort = when (autopilot.activeProfile) {
@@ -841,7 +862,7 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                                 SmartGamingManager.setTargetProfile(target)
                                 logEvent("Overlay profile switched to ${target.displayName}")
                             },
-                            onRefreshPing = { refreshPingNow() },
+                            onRefreshPing = { refreshPingNow(force = true) },
                             onOpenNetworkTools = { launchMainDestination(ROUTE_NETWORK) },
                             onOpenSensitivityCalc = { launchMainDestination(ROUTE_AIM, AIM_TAB_CALCULATOR) },
                             onRequestAimTrainer = { handleRequestAimTrainer() },

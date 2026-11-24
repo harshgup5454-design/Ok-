@@ -26,8 +26,8 @@ data class GameProfile(
 enum class PerformanceMode(val displayName: String, val description: String, val targetProfileNote: String) {
     PERFORMANCE_ASSISTANT(
         "Performance Assistant",
-        "Target 30–32 FPS steady stabilization without thermal throttling",
-        "Recommends lowering shader and shadow load so SoC maintains steady clock speeds instead of dropping into severe 18–20 FPS throttling"
+        "Manual graphics guide targeting steady 30–32 FPS without thermal throttling",
+        "Recommends lowering shader and shadow load so the device's own SoC maintains steadier clock speeds instead of hitting severe thermal throttling"
     ),
     BALANCED(
         "Balanced",

@@ -3,15 +3,15 @@ package com.example.ui.screens
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +20,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -30,13 +29,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,134 +53,390 @@ import com.example.R
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.hypot
+import kotlin.math.sin
 
 fun isRunningUnderRobolectric(): Boolean {
     return Build.FINGERPRINT.contains("robolectric", ignoreCase = true)
 }
 
+internal const val SPLASH_ANIMATION_DURATION_MS = 2000
+internal const val SPLASH_REDUCED_MOTION_DURATION_MS = 250L
+
+internal data class SplashTimelineState(
+    val glowAlpha: Float,
+    val glowScale: Float,
+    val streakAProgress: Float,
+    val streakBProgress: Float,
+    val pulseProgress: Float,
+    val pulseIntensity: Float,
+    val logoScale: Float,
+    val overlayAlpha: Float
+)
+
+internal fun computeSplashTimelineState(
+    progress: Float,
+    reducedMotion: Boolean
+): SplashTimelineState {
+    val t = progress.coerceIn(0f, 1f)
+    if (reducedMotion) {
+        val fadeOut = if (t <= 0.65f) 1f else {
+            1f - FastOutSlowInEasing.transform(((t - 0.65f) / 0.35f).coerceIn(0f, 1f))
+        }
+        return SplashTimelineState(
+            glowAlpha = 0.28f * fadeOut,
+            glowScale = 1f,
+            streakAProgress = 1f,
+            streakBProgress = 1f,
+            pulseProgress = 0f,
+            pulseIntensity = 0f,
+            logoScale = 1f,
+            overlayAlpha = fadeOut
+        )
+    }
+
+    // 0.0 - 0.4s (t: 0.00 -> 0.20): Crimson center glow forms on obsidian background
+    val glowForm = FastOutSlowInEasing.transform((t / 0.20f).coerceIn(0f, 1f))
+    val glowSettle = if (t < 0.55f) 1f else {
+        1f - 0.22f * FastOutSlowInEasing.transform(((t - 0.55f) / 0.25f).coerceIn(0f, 1f))
+    }
+
+    // 0.4 - 1.1s (t: 0.20 -> 0.55): Two sleek light streaks sweep in from opposite directions and cross
+    val streakA = FastOutSlowInEasing.transform(((t - 0.20f) / 0.33f).coerceIn(0f, 1f))
+    val streakB = FastOutSlowInEasing.transform(((t - 0.22f) / 0.33f).coerceIn(0f, 1f))
+
+    // 1.1 - 1.6s (t: 0.55 -> 0.80): Restrained crimson energy pulse travels across the X and settles
+    val pulseNorm = ((t - 0.55f) / 0.25f).coerceIn(0f, 1f)
+    val pulsePos = FastOutSlowInEasing.transform(pulseNorm)
+    val pulseIntensity = if (t in 0.55f..0.80f) {
+        sin(pulseNorm * PI).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val settleScale = if (t in 0.55f..0.80f) {
+        1f + 0.025f * pulseIntensity
+    } else {
+        1f
+    }
+
+    // 1.6 - 2.0s (t: 0.80 -> 1.00): Hold cleanly (1.6 - 1.78s), then smooth fade to home (1.78 - 2.0s)
+    val exitFade = if (t <= 0.89f) {
+        1f
+    } else {
+        1f - FastOutSlowInEasing.transform(((t - 0.89f) / 0.11f).coerceIn(0f, 1f))
+    }
+    val exitScale = if (t <= 0.89f) {
+        settleScale
+    } else {
+        1f + 0.018f * FastOutSlowInEasing.transform(((t - 0.89f) / 0.11f).coerceIn(0f, 1f))
+    }
+
+    return SplashTimelineState(
+        glowAlpha = (0.36f * glowForm * glowSettle).coerceIn(0f, 1f),
+        glowScale = 0.72f + 0.28f * glowForm,
+        streakAProgress = streakA,
+        streakBProgress = streakB,
+        pulseProgress = pulsePos,
+        pulseIntensity = pulseIntensity,
+        logoScale = exitScale,
+        overlayAlpha = exitFade
+    )
+}
+
 /**
- * Branded ZeroX Boost launch transition overlay.
- * Displays cleanly on real Android devices for ~650ms (with tap-to-skip) while bypassing
- * automatically under Robolectric so UI test harnesses never stall waiting for animation timers.
+ * Clean 2-second obsidian-and-crimson X emblem startup animation.
+ * Shows only the X mark (no text, captions, or loading bar), honors reduced-motion settings,
+ * allows instant tap-to-skip, and never blocks background initialization.
  */
 @Composable
 fun SplashTransitionOverlay(
     visible: Boolean,
     onDismiss: () -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "splash_ring")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.10f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
+    val reducedMotion = rememberReducedMotionEnabled()
+    val timeline = remember { Animatable(0f) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
 
-    LaunchedEffect(visible) {
-        if (visible) {
-            delay(650L)
-            onDismiss()
+    LaunchedEffect(visible, reducedMotion) {
+        if (!visible) return@LaunchedEffect
+        timeline.snapTo(0f)
+        if (reducedMotion) {
+            delay(SPLASH_REDUCED_MOTION_DURATION_MS)
+            timeline.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 120, easing = LinearEasing)
+            )
+            currentOnDismiss()
+        } else {
+            timeline.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = SPLASH_ANIMATION_DURATION_MS, easing = LinearEasing)
+            )
+            currentOnDismiss()
         }
     }
 
+    val state = computeSplashTimelineState(
+        progress = timeline.value,
+        reducedMotion = reducedMotion
+    )
+
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(150)),
-        exit = fadeOut(tween(260))
+        enter = EnterTransition.None,
+        exit = if (timeline.value >= 0.99f) ExitTransition.None else fadeOut(tween(120))
     ) {
-        GameBoostAppBackground(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-                .testTag("splash_screen_overlay")
+                .alpha(state.overlayAlpha)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            DeepNavyBg,
+                            DarkBackground,
+                            Color(0xFF040406)
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(22.dp)
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = currentOnDismiss
+                    )
+                    .testTag("splash_screen_overlay")
+            )
+            Canvas(
+                modifier = Modifier
+                    .size(164.dp)
+                    .semantics { contentDescription = "ZeroX Boost startup logo" }
+                    .testTag("splash_x_logo")
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(152.dp)
-                            .scale(pulseScale)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        NeonPurpleBright.copy(alpha = 0.45f),
-                                        NeonPurple.copy(alpha = 0.18f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
-                    Image(
-                        painter = painterResource(id = R.drawable.gameboost_logo),
-                        contentDescription = "ZeroX Boost Emblem",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(116.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                            .border(
-                                2.dp,
-                                Brush.linearGradient(listOf(NeonPurpleBright, NeonPurple, NeonCyan)),
-                                CircleShape
-                            )
-                            .padding(10.dp)
-                    )
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "ZeroX BOOST",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = TextPrimary,
-                        letterSpacing = 2.2.sp
-                    )
-                    Text(
-                        text = "HARDWARE TELEMETRY & GAMING ENGINE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NeonPurpleBright,
-                        letterSpacing = 1.6.sp,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .width(176.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = NeonPurpleBright,
-                    trackColor = DarkSurfaceVariant
-                )
+                drawZeroXStartupMark(state)
             }
+        }
+    }
+}
 
-            Text(
-                text = "v${BuildConfig.VERSION_NAME} • Non-Root Android Architecture",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 28.dp)
-                    .alpha(0.85f)
+private fun DrawScope.drawZeroXStartupMark(state: SplashTimelineState) {
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val half = size.minDimension * 0.34f
+    val cut = half * 0.35f
+
+    // Phase 1 & ambient atmospheric crimson center glow
+    if (state.glowAlpha > 0.005f) {
+        val outerRadius = size.minDimension * 0.56f * state.glowScale
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    ZeroXAccent.copy(alpha = state.glowAlpha),
+                    ZeroXAccentDeep.copy(alpha = state.glowAlpha * 0.45f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = outerRadius
+            ),
+            radius = outerRadius,
+            center = Offset(cx, cy)
+        )
+    }
+
+    // Center flare when the two streaks cross (~0.75s) or energy pulse passes (~1.35s)
+    val crossProximity = if (state.streakAProgress in 0.25f..0.78f) {
+        val norm = 1f - (kotlin.math.abs(state.streakAProgress - 0.5f) / 0.28f).coerceIn(0f, 1f)
+        norm * 0.34f
+    } else 0f
+    val coreFlashAlpha = (crossProximity + state.pulseIntensity * 0.30f).coerceIn(0f, 0.45f)
+    if (coreFlashAlpha > 0.01f) {
+        val coreRadius = half * 0.68f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    ZeroXAccentSoft.copy(alpha = coreFlashAlpha),
+                    ZeroXAccentBright.copy(alpha = coreFlashAlpha * 0.4f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = coreRadius
+            ),
+            radius = coreRadius,
+            center = Offset(cx, cy)
+        )
+    }
+
+    // Chiseled Blade A (\: Top-Left -> Bottom-Right) and Blade B (/: Top-Right -> Bottom-Left)
+    val bladeAPath = Path().apply {
+        moveTo(cx - half, cy - half)
+        lineTo(cx - half + cut, cy - half)
+        lineTo(cx + half, cy + half)
+        lineTo(cx + half - cut, cy + half)
+        close()
+    }
+    val bladeBPath = Path().apply {
+        moveTo(cx + half - cut, cy - half)
+        lineTo(cx + half, cy - half)
+        lineTo(cx - half + cut, cy + half)
+        lineTo(cx - half, cy + half)
+        close()
+    }
+
+    val startA = Offset(cx - half + cut * 0.5f, cy - half)
+    val endA = Offset(cx + half - cut * 0.5f, cy + half)
+    val startB = Offset(cx + half - cut * 0.5f, cy - half)
+    val endB = Offset(cx - half + cut * 0.5f, cy + half)
+
+    scale(scale = state.logoScale, pivot = Offset(cx, cy)) {
+        // Draw Blade A revealed behind streak A
+        if (state.streakAProgress > 0.005f) {
+            drawRevealedBlade(
+                bladePath = bladeAPath,
+                start = startA,
+                end = endA,
+                progress = state.streakAProgress,
+                halfSpan = half,
+                primaryBrush = Brush.linearGradient(
+                    colors = listOf(ZeroXAccentDeep, ZeroXAccent, ZeroXAccentBright),
+                    start = Offset(cx - half, cy - half),
+                    end = Offset(cx + half, cy + half)
+                )
             )
         }
+
+        // Draw Blade B revealed behind streak B from opposite side
+        if (state.streakBProgress > 0.005f) {
+            drawRevealedBlade(
+                bladePath = bladeBPath,
+                start = startB,
+                end = endB,
+                progress = state.streakBProgress,
+                halfSpan = half,
+                primaryBrush = Brush.linearGradient(
+                    colors = listOf(ZeroXAccentBright, ZeroXAccent, ZeroXAccentDeep),
+                    start = Offset(cx + half, cy - half),
+                    end = Offset(cx - half, cy + half)
+                )
+            )
+        }
+
+        // Phase 3: Restrained crimson energy pulse traveling cleanly across the formed X
+        if (state.pulseIntensity > 0.005f &&
+            state.streakAProgress >= 0.99f &&
+            state.streakBProgress >= 0.99f
+        ) {
+            val unionX = Path().apply {
+                op(bladeAPath, bladeBPath, PathOperation.Union)
+            }
+            val sweepX = (cx - half * 1.35f) + (half * 2.7f) * state.pulseProgress
+            val bandHalf = half * 0.48f
+            clipPath(unionX) {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            ZeroXAccentBright.copy(alpha = 0.55f * state.pulseIntensity),
+                            TextPrimary.copy(alpha = 0.72f * state.pulseIntensity),
+                            ZeroXAccentSoft.copy(alpha = 0.45f * state.pulseIntensity),
+                            Color.Transparent
+                        ),
+                        start = Offset(sweepX - bandHalf, cy - half),
+                        end = Offset(sweepX + bandHalf, cy + half)
+                    ),
+                    topLeft = Offset(cx - half * 1.2f, cy - half * 1.2f),
+                    size = androidx.compose.ui.geometry.Size(half * 2.4f, half * 2.4f)
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawRevealedBlade(
+    bladePath: Path,
+    start: Offset,
+    end: Offset,
+    progress: Float,
+    halfSpan: Float,
+    primaryBrush: Brush
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val vx = end.x - start.x
+    val vy = end.y - start.y
+    val len = hypot(vx, vy).coerceAtLeast(1f)
+    val ux = vx / len
+    val uy = vy / len
+    val nx = -uy
+    val ny = ux
+
+    val padBack = halfSpan * 0.45f
+    val frontDist = len * clamped + (if (clamped >= 0.999f) padBack else 0f)
+    val perpWidth = halfSpan * 0.65f
+
+    val backCenter = Offset(start.x - ux * padBack, start.y - uy * padBack)
+    val frontCenter = Offset(start.x + ux * frontDist, start.y + uy * frontDist)
+
+    val revealMask = Path().apply {
+        moveTo(backCenter.x + nx * perpWidth, backCenter.y + ny * perpWidth)
+        lineTo(frontCenter.x + nx * perpWidth, frontCenter.y + ny * perpWidth)
+        lineTo(frontCenter.x - nx * perpWidth, frontCenter.y - ny * perpWidth)
+        lineTo(backCenter.x - nx * perpWidth, backCenter.y - ny * perpWidth)
+        close()
+    }
+
+    clipPath(revealMask) {
+        drawPath(path = bladePath, brush = primaryBrush)
+        // Subtle crisp ridge highlight down the inner spine of the blade
+        drawLine(
+            color = ZeroXAccentSoft.copy(alpha = 0.34f),
+            start = start,
+            end = end,
+            strokeWidth = 1.6.dp.toPx(),
+            cap = StrokeCap.Butt
+        )
+    }
+
+    // Sleek leading light streak while the arm sweeps in (0.4 - 1.1s)
+    if (clamped in 0.01f..0.995f) {
+        val streakFade = if (clamped > 0.85f) (1f - clamped) / 0.15f else 1f
+        val head = Offset(start.x + ux * (len * clamped), start.y + uy * (len * clamped))
+        val tailFraction = (clamped - 0.38f).coerceAtLeast(0f)
+        val tail = Offset(start.x + ux * (len * tailFraction), start.y + uy * (len * tailFraction))
+
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    ZeroXAccentBright.copy(alpha = 0.72f * streakFade),
+                    TextPrimary.copy(alpha = 0.92f * streakFade)
+                ),
+                start = tail,
+                end = head
+            ),
+            start = tail,
+            end = head,
+            strokeWidth = 3.2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+
+        val tipGlowRadius = halfSpan * 0.24f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    TextPrimary.copy(alpha = 0.85f * streakFade),
+                    ZeroXAccentBright.copy(alpha = 0.45f * streakFade),
+                    Color.Transparent
+                ),
+                center = head,
+                radius = tipGlowRadius
+            ),
+            radius = tipGlowRadius,
+            center = head
+        )
     }
 }
 

@@ -39,7 +39,7 @@ class SmartAimOptimizerTest {
     fun testMasterSwitchAndControlState() {
         SmartAimOptimizerEngine.setMasterEnabled(true)
         assertTrue(SmartAimOptimizerEngine.controlState.value.isMasterEnabled)
-        assertEquals("Smart Aim & Rotation Optimizer Activated", SmartAimOptimizerEngine.controlState.value.autoAppliedNotification)
+        assertEquals("Sensitivity & Gyro Preset Guide Active (Manual in-game setup)", SmartAimOptimizerEngine.controlState.value.autoAppliedNotification)
 
         SmartAimOptimizerEngine.setOptimizationMode(AimOptimizationMode.FAST_ROTATION)
         assertEquals(AimOptimizationMode.FAST_ROTATION, SmartAimOptimizerEngine.controlState.value.activeMode)
@@ -49,7 +49,7 @@ class SmartAimOptimizerTest {
 
         SmartAimOptimizerEngine.setMasterEnabled(false)
         assertFalse(SmartAimOptimizerEngine.controlState.value.isMasterEnabled)
-        assertEquals("Optimizer Disengaged", SmartAimOptimizerEngine.controlState.value.autoAppliedNotification)
+        assertEquals("Sensitivity Preset Guide Paused", SmartAimOptimizerEngine.controlState.value.autoAppliedNotification)
     }
 
     @Test

@@ -15,18 +15,18 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = NeonPurple,
+    primary = ZeroXAccent,
     onPrimary = Color.White,
-    primaryContainer = DarkSurfaceVariant,
-    onPrimaryContainer = NeonPurpleBright,
+    primaryContainer = Color(0xFF2A1219),
+    onPrimaryContainer = ZeroXAccentSoft,
     secondary = NeonCyan,
     onSecondary = Color.Black,
     secondaryContainer = DarkSurfaceElevated,
     onSecondaryContainer = NeonCyanVariant,
-    tertiary = GamingBlue,
+    tertiary = ZeroXAccentBright,
     onTertiary = Color.White,
     tertiaryContainer = DarkSurfaceVariant,
-    onTertiaryContainer = NeonCyanVariant,
+    onTertiaryContainer = ZeroXAccentSoft,
     background = DarkBackground,
     onBackground = TextPrimary,
     surface = DarkSurface,

@@ -48,6 +48,43 @@ data class DeviceStats(
 
 object DeviceMonitor {
 
+    private val cacheLock = Any()
+    @Volatile
+    private var cachedStats: DeviceStats? = null
+    @Volatile
+    private var lastFetchElapsedMs: Long = 0L
+
+    /**
+     * Returns a fresh telemetry snapshot if [maxAgeMs] has elapsed since the last sample,
+     * otherwise reuses the recent sample to prevent duplicate Binder/StatFs/ThermalHeadroom
+     * polling when ViewModel benchmark recording and GamingOverlayService both run.
+     */
+    fun getDeviceStatsCached(context: Context, maxAgeMs: Long = 1500L): DeviceStats {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val existing = cachedStats
+        if (existing != null && maxAgeMs > 0L && (now - lastFetchElapsedMs) in 0..maxAgeMs) {
+            return existing
+        }
+        synchronized(cacheLock) {
+            val recheckNow = android.os.SystemClock.elapsedRealtime()
+            val lockedExisting = cachedStats
+            if (lockedExisting != null && maxAgeMs > 0L && (recheckNow - lastFetchElapsedMs) in 0..maxAgeMs) {
+                return lockedExisting
+            }
+            val fresh = getDeviceStats(context)
+            cachedStats = fresh
+            lastFetchElapsedMs = android.os.SystemClock.elapsedRealtime()
+            return fresh
+        }
+    }
+
+    fun invalidateCache() {
+        synchronized(cacheLock) {
+            cachedStats = null
+            lastFetchElapsedMs = 0L
+        }
+    }
+
     fun getDeviceStats(context: Context): DeviceStats {
         // Memory Monitoring via ActivityManager
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager

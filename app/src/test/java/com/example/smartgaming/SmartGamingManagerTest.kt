@@ -82,6 +82,7 @@ class SmartGamingManagerTest {
             .allowMainThreadQueries()
             .build()
         try {
+            SmartGamingManager.stopSmartGamingSession(context, db)
             val profiles = listOf(
                 com.example.data.GameProfile(
                     id = "ff",

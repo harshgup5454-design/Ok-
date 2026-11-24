@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,52 +74,16 @@ fun ToolsHubScreen(
             item {
                 GameBoostScreenHeader(
                     title = "GAMING TOOLS",
-                    subtitle = "Diagnostics, network, aim lab & autopilot suite",
+                    subtitle = null,
                     icon = Icons.Default.Build,
-                    iconTint = NeonPurpleBright
-                )
-            }
-
-            // Highlight Suite Banner
-            item {
-                GameBoostHeroCard(
-                    accentStart = GamingBlue,
-                    accentEnd = NeonPurpleBright,
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "ZeroX Tactical Suite",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Hardware-honest telemetry, jitter & throughput tests, controlled stress labs, and reversible OS profiles.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
+                    iconTint = ZeroXAccentBright,
+                    trailingContent = {
                         StatusPillBadge(
-                            text = if (isAutopilotActive) "AUTOPILOT ON" else "6 MODULES",
-                            color = if (isAutopilotActive) NeonGreen else NeonCyan
+                            text = if (isAutopilotActive) "Autopilot" else "6 Tools",
+                            color = if (isAutopilotActive) NeonGreen else ZeroXAccentSoft
                         )
                     }
-                }
-            }
-
-            // Bento Lab Grid (2x2)
-            item {
-                SectionLabel(text = "Diagnostics & Telemetry Labs", accentColor = NeonCyan)
+                )
             }
 
             item {
@@ -128,22 +93,20 @@ fun ToolsHubScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ToolBentoTile(
-                            title = "Diagnostics Lab",
-                            subtitle = "Storage, touch, Hz & battery",
+                            title = "Diagnostics",
+                            subtitle = "Device & touch",
                             icon = Icons.Default.Security,
-                            accentColor = NeonCyan,
-                            badge = "5 Tests",
+                            accentColor = ZeroXAccentBright,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("tool_card_scan"),
                             onClick = onNavigateToScan
                         )
                         ToolBentoTile(
-                            title = "Network Lab",
-                            subtitle = "Ping, RFC 3393 jitter & speed",
+                            title = "Network",
+                            subtitle = "Ping & speed",
                             icon = Icons.Default.Wifi,
-                            accentColor = NeonGreen,
-                            badge = "Ping & Jitter",
+                            accentColor = NeonCyan,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("tool_card_network"),
@@ -155,66 +118,60 @@ fun ToolsHubScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ToolBentoTile(
-                            title = "Aim & Control",
-                            subtitle = "Sens calc, gyro & aim lab",
+                            title = "Aim Lab",
+                            subtitle = "Sens & gyro",
                             icon = Icons.Default.GpsFixed,
-                            accentColor = NeonRed,
-                            badge = "Aim Trainer",
+                            accentColor = ZeroXAccentSoft,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("tool_card_aim"),
                             onClick = onNavigateToAim
                         )
                         ToolBentoTile(
-                            title = "Benchmark Lab",
-                            subtitle = "CPU, memory & Canvas load",
+                            title = "Stress Lab",
+                            subtitle = "CPU & RAM load",
                             icon = Icons.Default.Speed,
-                            accentColor = NeonPurpleBright,
-                            badge = "Stress Lab",
+                            accentColor = NeonOrange,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("tool_card_lab"),
                             onClick = onNavigateToLab
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ToolBentoTile(
+                            title = "Autopilot",
+                            subtitle = "Thermal & DND",
+                            icon = Icons.Default.AutoMode,
+                            accentColor = NeonGreen,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("tool_card_autopilot"),
+                            onClick = onNavigateToSmartGaming
+                        )
+                        ToolBentoTile(
+                            title = "Device Control",
+                            subtitle = "OS presets",
+                            icon = Icons.Default.Tune,
+                            accentColor = TextPrimary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("tool_card_device_control"),
+                            onClick = onNavigateToDeviceControl
+                        )
+                    }
                 }
             }
 
-            // System Control & Membership
-            item {
-                SectionLabel(text = "System Control & Membership", accentColor = NeonPurple)
-            }
-
             item {
                 ToolLauncherCard(
-                    title = "Gaming Autopilot",
-                    subtitle = "Auto brightness, DND, timeout & background advisor",
-                    icon = Icons.Default.AutoMode,
-                    accentColor = NeonGreen,
-                    badge = "Autopilot",
-                    modifier = Modifier.testTag("tool_card_autopilot"),
-                    onClick = onNavigateToSmartGaming
-                )
-            }
-
-            item {
-                ToolLauncherCard(
-                    title = "Device Control Engine",
-                    subtitle = "Safe optimization profiles, Dev Options & OEM Hub",
-                    icon = Icons.Default.Tune,
-                    accentColor = NeonCyan,
-                    badge = "Authorized Engine",
-                    modifier = Modifier.testTag("tool_card_device_control"),
-                    onClick = onNavigateToDeviceControl
-                )
-            }
-
-            item {
-                ToolLauncherCard(
-                    title = if (isPremium) "ZeroX Boost Pro Active" else "ZeroX Boost Pro",
-                    subtitle = if (isPremium) "Ad-free mode, 50-session history & Pro HUD unlocked" else "Ad-free experience, Pro overlay themes & 50-run history",
+                    title = if (isPremium) "ZeroX Pro Active" else "ZeroX Pro",
+                    subtitle = if (isPremium) "All Pro features unlocked" else "Ad-free & Pro HUD",
                     icon = Icons.Default.Stars,
-                    accentColor = NeonPurpleBright,
+                    accentColor = ZeroXAccentBright,
                     badge = if (isPremium) "PRO" else "Upgrade",
                     modifier = Modifier.testTag("tool_card_premium"),
                     onClick = onNavigateToPremium
@@ -232,16 +189,16 @@ private fun ToolBentoTile(
     subtitle: String,
     icon: ImageVector,
     accentColor: Color,
-    badge: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         modifier = modifier
-            .heightIn(min = 138.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+            .heightIn(min = 98.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {},
+        shape = RoundedCornerShape(16.dp),
         color = DarkSurface,
         border = BorderStroke(1.dp, DarkSurfaceBorder)
     ) {
@@ -250,49 +207,29 @@ private fun ToolBentoTile(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(accentColor.copy(alpha = 0.09f), Color.Transparent)
+                        listOf(accentColor.copy(alpha = 0.08f), Color.Transparent)
                     )
                 )
-                .padding(14.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            Surface(
+                shape = RoundedCornerShape(11.dp),
+                color = DarkSurfaceElevated,
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.36f)),
+                modifier = Modifier.size(36.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = DarkSurfaceElevated,
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f)),
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = accentColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.32f))
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
@@ -305,7 +242,7 @@ private fun ToolBentoTile(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -327,7 +264,8 @@ fun ToolLauncherCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(18.dp),
         color = DarkSurface,
         border = BorderStroke(1.dp, DarkSurfaceBorder)
@@ -354,7 +292,7 @@ fun ToolLauncherCard(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = DarkSurfaceElevated,
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f)),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.40f)),
                 modifier = Modifier.size(46.dp)
             ) {
                 Box(
@@ -362,7 +300,7 @@ fun ToolLauncherCard(
                         .fillMaxSize()
                         .background(
                             Brush.radialGradient(
-                                listOf(accentColor.copy(alpha = 0.22f), Color.Transparent)
+                                listOf(accentColor.copy(alpha = 0.20f), Color.Transparent)
                             )
                         ),
                     contentAlignment = Alignment.Center

@@ -48,7 +48,7 @@ data class AutopilotState(
     val networkJitterMs: Int = 0,
     val networkType: String = "Unknown",
     val protectionStatus: GamingProtectionStatus = GamingProtectionStatus(),
-    val lastSessionSummary: String = "Autopilot idle. Switch Master ON to auto-optimize supported system settings for gaming."
+    val lastSessionSummary: String = "Pre-game profile idle. Switch Master ON to apply supported Android display & DND settings when launching from ZeroX Boost."
 )
 
 object SmartGamingManager {
@@ -98,7 +98,7 @@ object SmartGamingManager {
         _autopilotState.update { current ->
             current.copy(
                 usageAccessGranted = false,
-                detectionStatus = "Direct Gaming Space & Autopilot launch active (zero usage tracking)"
+                detectionStatus = "Manual ZeroX Boost session launch only (no cross-app usage tracking)"
             )
         }
         return false

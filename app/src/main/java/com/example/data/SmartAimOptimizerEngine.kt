@@ -141,7 +141,7 @@ object SmartAimOptimizerEngine : SensorEventListener {
     fun setMasterEnabled(enabled: Boolean) {
         _controlState.value = _controlState.value.copy(
             isMasterEnabled = enabled,
-            autoAppliedNotification = if (enabled) "Smart Aim & Rotation Optimizer Activated" else "Optimizer Disengaged"
+            autoAppliedNotification = if (enabled) "Sensitivity & Gyro Preset Guide Active (Manual in-game setup)" else "Sensitivity Preset Guide Paused"
         )
     }
 

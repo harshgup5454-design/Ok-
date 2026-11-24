@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -45,13 +46,18 @@ import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.viewmodel.GameBoostViewModel
 
-sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
-    object Dashboard : Screen("dashboard", "Home", Icons.Default.Home)
-    object Profiles : Screen("space", "Games", Icons.Default.SportsEsports)
-    object Tools : Screen("tools", "Tools", Icons.Default.Build)
-    object Reports : Screen("reports", "Reports", Icons.Default.Assessment)
-    object Premium : Screen("premium", "Pro", Icons.Default.Stars)
-    object Settings : Screen("settings", "Settings", Icons.Default.Settings)
+sealed class Screen(
+    val route: String,
+    val title: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector = icon
+) {
+    object Dashboard : Screen("dashboard", "Home", Icons.Outlined.Home, Icons.Filled.Home)
+    object Profiles : Screen("space", "Games", Icons.Outlined.SportsEsports, Icons.Filled.SportsEsports)
+    object Tools : Screen("tools", "Tools", Icons.Outlined.Build, Icons.Filled.Build)
+    object Reports : Screen("reports", "Reports", Icons.Outlined.Assessment, Icons.Filled.Assessment)
+    object Premium : Screen("premium", "Pro", Icons.Outlined.Stars, Icons.Filled.Stars)
+    object Settings : Screen("settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings)
 
     // Sub-screens launched from Tools hub, Dashboard, Settings, or Overlay Sidebar
     object Scan : Screen("scan", "Scanner", Icons.Default.Security)
@@ -97,7 +103,9 @@ class MainActivity : ComponentActivity() {
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val pendingRoute by pendingRouteState
                 val pendingAimTab by pendingAimTabState
-                var showSplash by remember { mutableStateOf(!isRunningUnderRobolectric()) }
+                var showSplash by remember {
+                    mutableStateOf(!isRunningUnderRobolectric() && pendingRouteState.value == null)
+                }
                 var isOnboardingCompleted by remember {
                     mutableStateOf(OnboardingPreferences.isCompleted(applicationContext))
                 }
@@ -106,12 +114,14 @@ class MainActivity : ComponentActivity() {
                     GooglePlayBillingManager.initialize(applicationContext)
                     GoogleAdMobManager.startConsentAndSdkFlow(this@MainActivity)
                     viewModel.refreshStats(applicationContext)
-                    viewModel.loadInstalledApps(applicationContext)
+                    viewModel.syncInstalledGameStatuses(applicationContext)
                     viewModel.refreshDeviceControlData(applicationContext)
-                    viewModel.initSmartAimEngine(applicationContext)
                 }
 
                 LaunchedEffect(pendingRoute, isOnboardingCompleted) {
+                    if (pendingRoute != null && showSplash) {
+                        showSplash = false
+                    }
                     if (!isOnboardingCompleted) return@LaunchedEffect
                     val target = pendingRoute ?: return@LaunchedEffect
                     val destination = when (target) {
@@ -133,7 +143,6 @@ class MainActivity : ComponentActivity() {
                                 GooglePlayBillingManager.onAppForegrounded()
                                 viewModel.refreshStats(applicationContext)
                                 viewModel.refreshDeviceControlData(applicationContext)
-                                viewModel.initSmartAimEngine(applicationContext)
                                 val online = GoogleAdMobManager.refreshNetworkStatus(applicationContext)
                                 if (online && !GoogleAdMobManager.adState.value.canRequestAds) {
                                     GoogleAdMobManager.startConsentAndSdkFlow(this@MainActivity)
@@ -146,6 +155,7 @@ class MainActivity : ComponentActivity() {
                             Lifecycle.Event.ON_PAUSE -> {
                                 GamingOverlayService.setAppForeground(false)
                                 viewModel.stopSmartAimSensors()
+                                viewModel.releaseTransientUiCaches()
                             }
                             else -> {}
                         }
@@ -239,8 +249,8 @@ class MainActivity : ComponentActivity() {
                             networkStats = networkStats,
                             overlayConfig = overlayConfig,
                             autopilotStatusLabel = when {
-                                autopilotState.isSessionActive -> "Autopilot: ${autopilotState.activeProfile.displayName}"
-                                autopilotState.isAutopilotEnabled -> "Autopilot Armed"
+                                autopilotState.isSessionActive -> "Profile: ${autopilotState.activeProfile.displayName}"
+                                autopilotState.isAutopilotEnabled -> "Profile Armed"
                                 else -> "Manual Control"
                             },
                             targetGameTitle = autopilotState.targetGameTitle,
@@ -288,16 +298,17 @@ class MainActivity : ComponentActivity() {
                                                     Brush.horizontalGradient(
                                                         listOf(
                                                             Color.Transparent,
-                                                            NeonPurple.copy(alpha = 0.55f),
-                                                            NeonCyan.copy(alpha = 0.55f),
+                                                            ZeroXAccent.copy(alpha = 0.55f),
+                                                            DarkSurfaceBorderBright,
+                                                            ZeroXAccent.copy(alpha = 0.35f),
                                                             Color.Transparent
                                                         )
                                                     )
                                                 )
                                         )
                                         NavigationBar(
-                                            containerColor = Color(0xFF080712),
-                                            contentColor = NeonPurpleBright,
+                                            containerColor = Color(0xFF08090D),
+                                            contentColor = ZeroXAccentBright,
                                             tonalElevation = 0.dp
                                         ) {
                                             val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -307,7 +318,12 @@ class MainActivity : ComponentActivity() {
                                                 val isSelected = currentRoute == screen.route
                                                 NavigationBarItem(
                                                     modifier = Modifier.testTag("nav_tab_${screen.route}"),
-                                                    icon = { Icon(screen.icon, contentDescription = screen.title) },
+                                                    icon = {
+                                                        Icon(
+                                                            imageVector = if (isSelected) screen.selectedIcon else screen.icon,
+                                                            contentDescription = screen.title
+                                                        )
+                                                    },
                                                     label = {
                                                         Text(
                                                             text = screen.title,
@@ -330,11 +346,11 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     },
                                                     colors = NavigationBarItemDefaults.colors(
-                                                        selectedIconColor = NeonPurpleBright,
+                                                        selectedIconColor = ZeroXAccentBright,
                                                         selectedTextColor = TextPrimary,
                                                         unselectedIconColor = TextMuted,
                                                         unselectedTextColor = TextMuted,
-                                                        indicatorColor = NeonPurple.copy(alpha = 0.22f)
+                                                        indicatorColor = ZeroXAccent.copy(alpha = 0.18f)
                                                     )
                                                 )
                                             }
@@ -657,6 +673,12 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                     composable(Screen.Aim.route) {
+                                        DisposableEffect(Unit) {
+                                            viewModel.initSmartAimEngine(applicationContext)
+                                            onDispose {
+                                                viewModel.stopSmartAimSensors()
+                                            }
+                                        }
                                         AimIntelligenceScreen(
                                             savedProfiles = savedProfiles,
                                             trainingHistory = trainingHistory,

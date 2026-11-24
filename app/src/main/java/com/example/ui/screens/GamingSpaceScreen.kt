@@ -10,8 +10,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -113,9 +115,9 @@ fun GamingSpaceScreen(
             item {
                 GameBoostScreenHeader(
                     title = "GAMING SPACE",
-                    subtitle = "Game Vault, Profiles & Telemetry Launch Hub",
+                    subtitle = null,
                     icon = Icons.Default.SportsEsports,
-                    iconTint = NeonPurpleBright,
+                    iconTint = ZeroXAccentBright,
                     trailingContent = {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -131,7 +133,7 @@ fun GamingSpaceScreen(
                                 Icon(
                                     imageVector = Icons.Default.MenuOpen,
                                     contentDescription = "Sidebar Preview",
-                                    tint = NeonPurpleBright,
+                                    tint = ZeroXAccentSoft,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -140,12 +142,13 @@ fun GamingSpaceScreen(
                 )
             }
 
-            // Real-Time Hardware Status Hero Strip
+            // Hardware Status Strip
             item {
                 GameBoostHeroCard(
-                    accentStart = NeonPurple,
-                    accentEnd = NeonCyan,
-                    contentPadding = PaddingValues(14.dp)
+                    accentStart = ZeroXAccent,
+                    accentEnd = ZeroXAccentDeep,
+                    contentPadding = PaddingValues(12.dp),
+                    contentSpacing = 8.dp
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -159,19 +162,19 @@ fun GamingSpaceScreen(
                             Icon(
                                 imageVector = Icons.Default.Memory,
                                 contentDescription = null,
-                                tint = NeonPurpleBright,
+                                tint = ZeroXAccentBright,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Real-Time Hardware Status",
+                                text = "Device Status",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         StatusPillBadge(
-                            text = "${deviceStats.displayRefreshRate.toInt()} Hz Display",
-                            color = NeonGreen
+                            text = "${deviceStats.displayRefreshRate.toInt()} Hz",
+                            color = if (deviceStats.displayRefreshRate >= 90f) NeonGreen else NeonCyan
                         )
                     }
 
@@ -189,14 +192,14 @@ fun GamingSpaceScreen(
                         val hasTemp = deviceStats.batteryTemperatureC > 0f
                         HardwareChip(
                             modifier = Modifier.weight(1f),
-                            label = "Battery Temp",
+                            label = "Battery",
                             value = if (hasTemp) "${deviceStats.batteryTemperatureC}°C" else "N/A",
-                            sub = if (deviceStats.isCharging) "Charging" else "On Battery",
+                            sub = if (deviceStats.isCharging) "Charging" else "Battery",
                             tint = if (!hasTemp) TextSecondary else if (deviceStats.batteryTemperatureC >= 39.5f) NeonRed else NeonGreen
                         )
                         HardwareChip(
                             modifier = Modifier.weight(1f),
-                            label = "OS Thermal",
+                            label = "Thermal",
                             value = deviceStats.powerManagerThermalStatus.take(8),
                             sub = if (deviceStats.powerManagerThermalStatusCode >= 2) "Throttling" else "Normal",
                             tint = if (deviceStats.powerManagerThermalStatusCode >= 2) NeonRed else NeonGreen
@@ -222,7 +225,7 @@ fun GamingSpaceScreen(
                                         .background(NeonRed)
                                 )
                                 Text(
-                                    text = "Session Active • ${
+                                    text = "Live • ${
                                         String.format(
                                             Locale.US,
                                             "%02d:%02d",
@@ -240,10 +243,10 @@ fun GamingSpaceScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = NeonRed.copy(alpha = 0.18f)),
                                 border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.45f)),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.heightIn(min = 40.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
-                                    "Stop & Save",
+                                    "Stop",
                                     color = NeonRed,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
@@ -258,14 +261,32 @@ fun GamingSpaceScreen(
             item {
                 ZeroXSegmentedControl(
                     options = listOf(
-                        0 to "My Vault (${vaultGames.size})",
+                        0 to "Vault (${vaultGames.size})",
                         1 to "Guides",
                         2 to "Sessions (${benchmarkSessions.size})"
                     ),
                     selected = selectedTab,
                     onSelect = { selectedTab = it },
-                    accentColor = NeonPurpleBright
+                    accentColor = ZeroXAccentBright
                 )
+            }
+
+            if (!notInstalledMessage.isNullOrBlank()) {
+                item {
+                    GameBoostErrorBanner(
+                        title = "Launch Unavailable",
+                        message = notInstalledMessage.orEmpty(),
+                        isWarning = true,
+                        actionLabel = "Browse Apps",
+                        onActionClick = {
+                            notInstalledMessage = null
+                            onRefreshApps()
+                            showAddGameDialog = true
+                        },
+                        secondaryActionLabel = "Dismiss",
+                        onSecondaryActionClick = { notInstalledMessage = null }
+                    )
+                }
             }
 
             // Tab Content
@@ -277,22 +298,22 @@ fun GamingSpaceScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SectionLabel(text = "Installed Game Vault", accentColor = NeonCyan)
+                            SectionLabel(text = "Games", accentColor = ZeroXAccent)
                             Button(
                                 onClick = {
                                     onRefreshApps()
                                     showAddGameDialog = true
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                                colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("game_space_add_button")
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Add Game", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Add Game", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -305,14 +326,17 @@ fun GamingSpaceScreen(
                                     value = vaultSearchQuery,
                                     onValueChange = { vaultSearchQuery = it },
                                     placeholder = {
-                                        Text("Search vault games or packages...", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                                        Text("Search games...", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Default.Search, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Search, contentDescription = null, tint = ZeroXAccentSoft, modifier = Modifier.size(18.dp))
                                     },
                                     trailingIcon = {
                                         if (vaultSearchQuery.isNotEmpty()) {
-                                            IconButton(onClick = { vaultSearchQuery = "" }) {
+                                            IconButton(
+                                                onClick = { vaultSearchQuery = "" },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
                                                 Icon(Icons.Default.Close, contentDescription = "Clear search", tint = TextSecondary, modifier = Modifier.size(18.dp))
                                             }
                                         }
@@ -321,7 +345,7 @@ fun GamingSpaceScreen(
                                     shape = RoundedCornerShape(14.dp),
                                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = NeonCyan,
+                                        focusedBorderColor = ZeroXAccent,
                                         unfocusedBorderColor = DarkSurfaceBorder,
                                         focusedContainerColor = DarkSurface,
                                         unfocusedContainerColor = DarkSurface
@@ -340,8 +364,8 @@ fun GamingSpaceScreen(
                                         onClick = { favoritesOnly = false },
                                         label = { Text("All (${vaultGames.size})") },
                                         colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = NeonCyan.copy(alpha = 0.16f),
-                                            selectedLabelColor = NeonCyan
+                                            selectedContainerColor = ZeroXAccent.copy(alpha = 0.18f),
+                                            selectedLabelColor = ZeroXAccentSoft
                                         )
                                     )
                                     FilterChip(
@@ -351,14 +375,14 @@ fun GamingSpaceScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Favorite,
                                                 contentDescription = null,
-                                                tint = if (favoritesOnly) NeonRed else TextMuted,
+                                                tint = if (favoritesOnly) ZeroXAccentBright else TextMuted,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                         },
                                         label = { Text("Favorites (${vaultGames.count { it.isFavorite }})") },
                                         colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = NeonRed.copy(alpha = 0.16f),
-                                            selectedLabelColor = NeonRed
+                                            selectedContainerColor = ZeroXAccent.copy(alpha = 0.18f),
+                                            selectedLabelColor = ZeroXAccentSoft
                                         )
                                     )
                                 }
@@ -366,40 +390,30 @@ fun GamingSpaceScreen(
                         }
                     }
 
-                    // Auto-track telemetry card
+                    // Auto-track telemetry row
                     item {
                         GameBoostSurfaceCard(
                             containerColor = DarkSurface,
                             borderColor = DarkSurfaceBorder,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = "Auto-track session telemetry on launch",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = TextPrimary
-                                    )
-                                    Text(
-                                        text = "Logs battery temp, OS thermal status, and RAM usage while playing",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Auto-track sessions",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Switch(
                                     checked = autoTrackOnLaunch,
                                     onCheckedChange = { autoTrackOnLaunch = it },
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.Black,
-                                        checkedTrackColor = NeonCyan,
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = ZeroXAccent,
                                         uncheckedTrackColor = DarkSurfaceVariant
                                     )
                                 )
@@ -411,10 +425,10 @@ fun GamingSpaceScreen(
                         item {
                             GameBoostEmptyState(
                                 icon = Icons.Default.SportsEsports,
-                                title = "No games in your vault yet",
-                                description = "Add games installed on your device to launch them with a dedicated profile, FPS lock target, and ZeroX Boost overlay HUD.",
-                                accentColor = NeonPurpleBright,
-                                actionLabel = "Browse Installed Apps",
+                                title = "No games yet",
+                                description = "Add installed games to launch with a profile.",
+                                accentColor = ZeroXAccentBright,
+                                actionLabel = "Add Games",
                                 onActionClick = {
                                     onRefreshApps()
                                     showAddGameDialog = true
@@ -425,10 +439,10 @@ fun GamingSpaceScreen(
                         item {
                             GameBoostEmptyState(
                                 icon = Icons.Default.SearchOff,
-                                title = "No matching games found",
-                                description = "No games in your vault match \"$vaultSearchQuery\" with the current filter.",
-                                accentColor = NeonPurple,
-                                actionLabel = "Reset Filters",
+                                title = "No matches",
+                                description = "No games match \"$vaultSearchQuery\".",
+                                accentColor = ZeroXAccentBright,
+                                actionLabel = "Reset",
                                 onActionClick = {
                                     vaultSearchQuery = ""
                                     favoritesOnly = false
@@ -460,7 +474,7 @@ fun GamingSpaceScreen(
 
                 1 -> {
                     item {
-                        SectionLabel(text = "Verified In-Game Configuration Guides", accentColor = NeonGreen)
+                        SectionLabel(text = "In-Game Guides", accentColor = NeonGreen)
                     }
 
                     items(profiles.take(5)) { profile ->
@@ -470,21 +484,22 @@ fun GamingSpaceScreen(
                     item {
                         GameBoostSurfaceCard(
                             containerColor = DarkSurfaceElevated,
-                            borderColor = NeonGreen.copy(alpha = 0.35f)
+                            borderColor = NeonGreen.copy(alpha = 0.35f),
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Security, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Security, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(16.dp))
                                 Text(
-                                    text = "Engineering Transparency & Anti-Cheat",
+                                    text = "Note",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = TextPrimary
                                 )
                             }
                             Text(
-                                text = "ZeroX Boost does not inject into game memory, modify APK/OBB assets, or claim impossible GPU boosting. These settings represent realistic graphics configurations to apply inside game menus to sustain target frame rates without thermal throttling.",
+                                text = "Apply inside game menus. ZeroX Boost never modifies game files.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -499,9 +514,9 @@ fun GamingSpaceScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SectionLabel(text = "Recorded Gaming Sessions", accentColor = NeonPurple)
+                            SectionLabel(text = "Sessions", accentColor = ZeroXAccent)
                             if (isBenchmarking) {
-                                StatusPillBadge(text = "RECORDING NOW", color = NeonRed)
+                                StatusPillBadge(text = "Live", color = NeonRed)
                             }
                         }
                     }
@@ -510,9 +525,11 @@ fun GamingSpaceScreen(
                         item {
                             GameBoostEmptyState(
                                 icon = Icons.Default.Assessment,
-                                title = "No recorded sessions yet",
-                                description = "Launch any game from your vault with auto-tracking enabled to log battery drain, temperature delta, and thermal throttling.",
-                                accentColor = NeonPurple
+                                title = "No sessions yet",
+                                description = "Launch a game with auto-track on to record telemetry.",
+                                accentColor = ZeroXAccentBright,
+                                actionLabel = "Open Vault",
+                                onActionClick = { selectedTab = 0 }
                             )
                         }
                     } else {
@@ -633,175 +650,196 @@ fun GameVaultCard(
         GameSpaceManager.getAppIcon(context, game.packageName)
     }
 
-    GameBoostSurfaceCard(
-        containerColor = DarkSurface,
-        borderColor = if (game.isFavorite) NeonCyan.copy(alpha = 0.4f) else DarkSurfaceBorder,
-        contentPadding = PaddingValues(14.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = DarkSurface,
+        border = BorderStroke(
+            1.dp,
+            if (game.isFavorite) ZeroXAccent.copy(alpha = 0.50f) else DarkSurfaceBorder
+        )
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+        Column {
+            // Original Geometric Artwork Header + Real App Icon & Quick Actions
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
             ) {
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = DarkSurfaceElevated,
-                    border = BorderStroke(1.dp, DarkSurfaceBorderBright)
+                ZeroXGeometricGameBackdrop(
+                    seedKey = game.packageName,
+                    accentColor = if (game.isFavorite) ZeroXAccentBright else ZeroXAccent,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (appIcon != null) {
-                            Image(
-                                bitmap = appIcon,
-                                contentDescription = game.name,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = DarkBackground.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, DarkSurfaceBorderBright)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (appIcon != null) {
+                                    Image(
+                                        bitmap = appIcon,
+                                        contentDescription = game.name,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.SportsEsports,
+                                        contentDescription = game.name,
+                                        tint = ZeroXAccentSoft,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = game.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        } else {
+                            Text(
+                                text = "${game.fpsLock} FPS • ${if (game.isInstalled) "Installed" else "Missing"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (game.isInstalled) NeonCyan else NeonOrange,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
                             Icon(
-                                imageVector = Icons.Default.SportsEsports,
-                                contentDescription = null,
-                                tint = NeonCyan,
-                                modifier = Modifier.size(24.dp)
+                                imageVector = if (game.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = if (game.isFavorite) ZeroXAccentBright else TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = "Remove",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
+            }
 
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = game.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StatusPillBadge(
+                        text = game.performanceMode.displayName,
+                        color = ZeroXAccentSoft,
+                        showDot = false
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = game.performanceMode.displayName,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = NeonCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = GamingBlue.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, GamingBlue.copy(alpha = 0.35f))
-                        ) {
-                            Text(
-                                text = "${game.fpsLock} FPS",
-                                style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                                color = NeonCyanVariant,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
                     if (game.previousMode != null) {
                         Text(
-                            text = "Previous: ${game.previousMode.displayName} (${game.previousFpsLock} FPS)",
+                            text = "Prev: ${game.previousMode.displayName}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted
-                        )
-                    }
-                    if (game.customNotes.isNotBlank()) {
-                        Text(
-                            text = game.customNotes,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
+                            color = TextMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = if (game.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (game.isFavorite) NeonRed else TextMuted,
-                        modifier = Modifier.size(20.dp)
+                if (game.customNotes.isNotBlank()) {
+                    Text(
+                        text = game.customNotes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Remove from Vault",
-                        tint = TextMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-
-        HorizontalDivider(color = DarkSurfaceBorder)
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onTune,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, DarkSurfaceBorderBright),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("Tune", style = MaterialTheme.typography.labelMedium)
-                }
-                if (game.previousMode != null) {
-                    OutlinedButton(
-                        onClick = onRestorePrevious,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, NeonPurple.copy(alpha = 0.45f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonPurpleBright),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
-                    ) {
-                        Icon(Icons.Default.History, contentDescription = "Restore previous profile", modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Undo", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onTune,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, DarkSurfaceBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp), tint = ZeroXAccentSoft)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Tune", style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (game.previousMode != null) {
+                            OutlinedButton(
+                                onClick = onRestorePrevious,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, ZeroXAccent.copy(alpha = 0.45f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZeroXAccentSoft),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.History, contentDescription = "Undo profile", modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Undo", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
-                }
-            }
 
-            Button(
-                onClick = onLaunch,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.heightIn(min = 44.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.horizontalGradient(listOf(NeonGreen, SuccessGreenBright)))
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Button(
+                        onClick = onLaunch,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(17.dp))
-                        Text("PLAY", color = Color.Black, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Brush.horizontalGradient(listOf(ZeroXAccentDeep, ZeroXAccentBright)))
+                                .padding(horizontal = 20.dp, vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                Text("Play", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
@@ -815,38 +853,34 @@ fun GameTuningGuideCard(profile: GameProfile) {
 
     GameBoostSurfaceCard(
         containerColor = DarkSurface,
-        borderColor = DarkSurfaceBorder
+        borderColor = DarkSurfaceBorder,
+        contentPadding = PaddingValues(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = profile.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary
-                )
-                Text(
-                    text = "Target Goal: ${profile.performanceMode.displayName}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan
-                )
-            }
-
-            StatusPillBadge(text = "VERIFIED GUIDE", color = NeonGreen, showDot = false)
+            Text(
+                text = profile.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            StatusPillBadge(text = profile.performanceMode.displayName, color = NeonGreen, showDot = false)
         }
 
         HorizontalDivider(color = DarkSurfaceBorder)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Recommended Graphics", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(text = "Graphics", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 Text(text = profile.recommendedGraphics, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(text = "Target Frame Rate", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(text = "Target FPS", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                 Text(text = profile.recommendedFpsCap, style = TelemetryMonoStyle.copy(fontSize = 12.5.sp), color = NeonCyan)
             }
         }
@@ -866,16 +900,16 @@ fun GameTuningGuideCard(profile: GameProfile) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 HorizontalDivider(color = DarkSurfaceBorder)
 
-                Text(text = "Thermal Advice", style = MaterialTheme.typography.labelMedium, color = NeonOrange)
+                Text(text = "Thermal", style = MaterialTheme.typography.labelMedium, color = NeonOrange)
                 Text(text = profile.thermalAdvice, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
-                Text(text = "Battery Management", style = MaterialTheme.typography.labelMedium, color = NeonGreen)
+                Text(text = "Battery", style = MaterialTheme.typography.labelMedium, color = NeonGreen)
                 Text(text = profile.batteryAdvice, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
-                Text(text = "Network Stability", style = MaterialTheme.typography.labelMedium, color = NeonPurpleBright)
+                Text(text = "Network", style = MaterialTheme.typography.labelMedium, color = NeonPurpleBright)
                 Text(text = profile.networkAdvice, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
-                Text(text = "Realistic Device Limitations", style = MaterialTheme.typography.labelMedium, color = NeonRed)
+                Text(text = "Device Limits", style = MaterialTheme.typography.labelMedium, color = NeonRed)
                 Text(text = profile.deviceLimitations, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
         }
@@ -884,7 +918,7 @@ fun GameTuningGuideCard(profile: GameProfile) {
             onClick = { isExpanded = !isExpanded },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
         ) {
             Icon(
                 imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -894,7 +928,7 @@ fun GameTuningGuideCard(profile: GameProfile) {
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = if (isExpanded) "Show Less" else "View Detailed Thermal & Device Advice",
+                text = if (isExpanded) "Less" else "More Advice",
                 style = MaterialTheme.typography.labelMedium,
                 color = NeonCyan
             )
@@ -997,7 +1031,7 @@ fun AddGameDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.SportsEsports, contentDescription = null, tint = NeonCyan)
+                Icon(Icons.Default.SportsEsports, contentDescription = null, tint = ZeroXAccentBright)
                 Text("Add Game to Vault", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
             }
         },
@@ -1005,8 +1039,8 @@ fun AddGameDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(410.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .heightIn(min = 240.dp, max = 380.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1027,63 +1061,88 @@ fun AddGameDialog(
                 }
 
                 if (isManualEntry) {
-                    Text(
-                        text = "Enter any game title and Android package name (e.g. com.dts.freefiremax).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                    OutlinedTextField(
-                        value = manualName,
-                        onValueChange = { manualName = it },
-                        label = { Text("Game Title", fontSize = 11.sp) },
-                        placeholder = { Text("e.g. Free Fire MAX", fontSize = 11.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = manualPackage,
-                        onValueChange = { manualPackage = it },
-                        label = { Text("Package Name", fontSize = 11.sp) },
-                        placeholder = { Text("e.g. com.dts.freefiremax", fontSize = 11.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    PrimaryGradientButton(
-                        text = "Add Package to Vault",
-                        enabled = manualPackage.contains("."),
-                        onClick = {
-                            if (manualPackage.isNotBlank()) {
-                                onManualAdd(manualName.ifBlank { manualPackage.substringAfterLast('.') }, manualPackage)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Enter title and package name.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        OutlinedTextField(
+                            value = manualName,
+                            onValueChange = { manualName = it },
+                            label = { Text("Game Title", fontSize = 11.sp) },
+                            placeholder = { Text("e.g. Free Fire MAX", fontSize = 11.sp) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = manualPackage,
+                            onValueChange = { manualPackage = it },
+                            label = { Text("Package Name", fontSize = 11.sp) },
+                            placeholder = { Text("e.g. com.dts.freefiremax", fontSize = 11.sp) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        PrimaryGradientButton(
+                            text = "Add to Vault",
+                            enabled = manualPackage.contains("."),
+                            onClick = {
+                                if (manualPackage.isNotBlank()) {
+                                    onManualAdd(manualName.ifBlank { manualPackage.substringAfterLast('.') }, manualPackage)
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 } else {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search installed games...", color = TextMuted, fontSize = 12.sp) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp)) },
+                        placeholder = { Text("Search apps...", color = TextMuted, fontSize = 12.sp) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ZeroXAccentSoft, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonCyan,
+                            focusedBorderColor = ZeroXAccent,
                             unfocusedBorderColor = DarkSurfaceBorder
                         ),
                         singleLine = true
                     )
 
                     if (isLoading) {
-                        GameBoostLoadingSkeleton(itemCount = 4)
-                    } else if (filteredApps.isEmpty()) {
-                        GameBoostEmptyState(
-                            icon = Icons.Default.SearchOff,
-                            title = "No installed apps matched",
-                            description = "Try a different keyword or use the Manual Package tab.",
-                            accentColor = NeonCyan
+                        GameBoostLoadingSkeleton(
+                            itemCount = 3,
+                            statusLabel = "Scanning installed apps..."
                         )
+                    } else if (filteredApps.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            GameBoostEmptyState(
+                                icon = Icons.Default.SearchOff,
+                                title = "No apps found",
+                                description = "Try another search or add manually.",
+                                accentColor = ZeroXAccentBright,
+                                actionLabel = "Use Manual Package",
+                                onActionClick = { isManualEntry = true },
+                                secondaryActionLabel = if (searchQuery.isNotBlank()) "Clear Search" else null,
+                                onSecondaryActionClick = if (searchQuery.isNotBlank()) {
+                                    { searchQuery = "" }
+                                } else null,
+                                compact = true
+                            )
+                        }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(filteredApps) { app ->
@@ -1201,7 +1260,7 @@ fun FullGameProfileDialog(
                                 "Pro Quick Profile Presets (Optional Pro)"
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = NeonPurpleBright
+                            color = ZeroXAccentSoft
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1226,14 +1285,14 @@ fun FullGameProfileDialog(
                                     },
                                     label = { Text(if (entitlement.allowProProfileCustomization) label else "$label ★", fontSize = 10.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = NeonPurple.copy(alpha = 0.2f),
-                                        selectedLabelColor = NeonPurpleBright
+                                        selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f),
+                                        selectedLabelColor = ZeroXAccentSoft
                                     )
                                 )
                             }
                         }
                         if (!proPresetHint.isNullOrBlank()) {
-                            Text(text = proPresetHint.orEmpty(), style = MaterialTheme.typography.labelSmall, color = NeonPurpleBright)
+                            Text(text = proPresetHint.orEmpty(), style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft)
                         }
                     }
                     HorizontalDivider(color = DarkSurfaceBorder, modifier = Modifier.padding(top = 6.dp))
@@ -1250,8 +1309,8 @@ fun FullGameProfileDialog(
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { selectedMode = mode },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selectedMode == mode) NeonCyan.copy(alpha = 0.1f) else DarkSurface,
-                        border = BorderStroke(1.dp, if (selectedMode == mode) NeonCyan else DarkSurfaceBorder)
+                        color = if (selectedMode == mode) ZeroXAccent.copy(alpha = 0.12f) else DarkSurface,
+                        border = BorderStroke(1.dp, if (selectedMode == mode) ZeroXAccent else DarkSurfaceBorder)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1261,7 +1320,7 @@ fun FullGameProfileDialog(
                             RadioButton(
                                 selected = selectedMode == mode,
                                 onClick = { selectedMode = mode },
-                                colors = RadioButtonDefaults.colors(selectedColor = NeonCyan)
+                                colors = RadioButtonDefaults.colors(selectedColor = ZeroXAccentBright)
                             )
                             Column {
                                 Text(text = mode.displayName, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
@@ -1273,7 +1332,7 @@ fun FullGameProfileDialog(
 
                 item {
                     HorizontalDivider(color = DarkSurfaceBorder)
-                    Text("Target FPS Lock", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                    Text("In-Game FPS Cap Guide (Manual)", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1304,7 +1363,7 @@ fun FullGameProfileDialog(
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodySmall.copy(color = TextPrimary),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonCyan,
+                            focusedBorderColor = ZeroXAccent,
                             unfocusedBorderColor = DarkSurfaceBorder
                         )
                     )
@@ -1316,7 +1375,7 @@ fun FullGameProfileDialog(
                             onClick = onDelete,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 44.dp),
+                                .heightIn(min = 48.dp),
                             border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.5f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonRed)
                         ) {
@@ -1333,13 +1392,17 @@ fun FullGameProfileDialog(
                 onClick = {
                     onSave(profile.copy(performanceMode = selectedMode, fpsLock = selectedFps, customNotes = notes))
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Save Profile", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Save Profile", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Cancel", color = TextSecondary)
             }
         }

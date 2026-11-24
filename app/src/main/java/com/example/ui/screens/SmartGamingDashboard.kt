@@ -172,7 +172,7 @@ fun SmartGamingDashboard(
                             }
                             Column {
                                 Text(
-                                    text = "AUTOPILOT MASTER",
+                                    text = "PRE-GAME PROFILE MASTER",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = if (autopilotState.isAutopilotEnabled) NeonPurpleBright else TextPrimary,
                                     fontWeight = FontWeight.Bold
@@ -181,7 +181,7 @@ fun SmartGamingDashboard(
                                     text = when {
                                         autopilotState.isSessionActive && autopilotState.wasAutoDetected -> "Auto-detected active game session"
                                         autopilotState.isSessionActive -> "Manual game session active"
-                                        autopilotState.isAutopilotEnabled -> "Auto-optimization armed"
+                                        autopilotState.isAutopilotEnabled -> "Armed for ZeroX session launches"
                                         else -> "Manual profile mode"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
@@ -674,7 +674,7 @@ fun SmartGamingDashboard(
                         border = BorderStroke(1.dp, DarkSurfaceBorder)
                     ) {
                         Text(
-                            text = "NOTICE: Standard Android applications cannot force-stop other apps due to sandbox security. Tap any app below to open its System Settings screen and set Battery Usage to 'Restricted' manually.",
+                            text = "NOTICE: Standard Android applications cannot force-stop other apps due to sandbox security. Tap a shortcut below to open Android Settings and set heavy apps' Battery Usage to 'Restricted' manually.",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextMuted,
                             modifier = Modifier.padding(10.dp)

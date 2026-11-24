@@ -123,7 +123,7 @@ fun AimIntelligenceScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        AimTabPill("Optimizer", selectedTab == 0, NeonCyan, { selectedTab = 0 }, Modifier.weight(1f))
+                        AimTabPill("Presets", selectedTab == 0, NeonCyan, { selectedTab = 0 }, Modifier.weight(1f))
                         AimTabPill("Calculator", selectedTab == 1, NeonPurpleBright, { selectedTab = 1 }, Modifier.weight(1f))
                         AimTabPill("Rotation", selectedTab == 2, NeonGreen, { selectedTab = 2 }, Modifier.weight(1f))
                     }

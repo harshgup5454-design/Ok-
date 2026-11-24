@@ -81,13 +81,13 @@ fun SmartAimControlCenterSection(
                     }
                     Column {
                         Text(
-                            text = "SMART AIM & ROTATION OPTIMIZER",
+                            text = "SENSITIVITY & GYRO PRESET ASSISTANT",
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (controlState.isMasterEnabled) "Optimizer Active • Real-time Assistance" else "Optimizer Disabled",
+                            text = if (controlState.isMasterEnabled) "Preset Guide Active (Manual in-game setup)" else "Preset Guide Paused",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (controlState.isMasterEnabled) NeonGreen else TextMuted
                         )
@@ -180,7 +180,7 @@ fun SmartAimControlCenterSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "TARGET GAME INTEGRATION",
+                    text = "TARGET GAME PRESET REFERENCE",
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary
                 )

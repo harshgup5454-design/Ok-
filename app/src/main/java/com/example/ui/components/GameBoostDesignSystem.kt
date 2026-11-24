@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,8 +48,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Full-screen ZeroX obsidian canvas with dual-tone ambient violet & cyan spotlight
- * and ultra-subtle precision architectural lines for a clean flagship esports aesthetic.
+ * Full-screen ZeroX obsidian canvas (#050508) with a restrained crimson-ember atmospheric glow
+ * and subtle hairline architectural grid — zero heavy blurs or constant particle loops.
  */
 @Composable
 fun GameBoostAppBackground(
@@ -63,43 +64,43 @@ fun GameBoostAppBackground(
                     colors = listOf(
                         DeepNavyBg,
                         DarkBackground,
-                        Color(0xFF030306)
+                        Color(0xFF040406)
                     )
                 )
             )
             .drawBehind {
-                // Top-left signature ZeroX violet-magenta nebula spotlight
+                // Restrained top-left ZeroX crimson-ember spotlight
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            NeonPurple.copy(alpha = 0.17f),
-                            GamingBlue.copy(alpha = 0.06f),
+                            ZeroXAccent.copy(alpha = 0.13f),
+                            ZeroXAccentDeep.copy(alpha = 0.05f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.16f, 0f),
-                        radius = size.width * 0.85f
+                        center = Offset(size.width * 0.14f, 0f),
+                        radius = size.width * 0.82f
                     ),
-                    radius = size.width * 0.85f,
-                    center = Offset(size.width * 0.16f, 0f)
+                    radius = size.width * 0.82f,
+                    center = Offset(size.width * 0.14f, 0f)
                 )
-                // Top-right subtle ice-cyan telemetry aura
+                // Subtle top-right charcoal ambient falloff
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            NeonCyan.copy(alpha = 0.08f),
+                            Color.White.copy(alpha = 0.035f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.94f, size.height * 0.10f),
-                        radius = size.width * 0.60f
+                        center = Offset(size.width * 0.92f, size.height * 0.10f),
+                        radius = size.width * 0.52f
                     ),
-                    radius = size.width * 0.60f,
-                    center = Offset(size.width * 0.94f, size.height * 0.10f)
+                    radius = size.width * 0.52f,
+                    center = Offset(size.width * 0.92f, size.height * 0.10f)
                 )
                 // Ultra-faint architectural horizon accent lines
-                val gridAlpha = 0.022f
-                val step = 68.dp.toPx()
+                val gridAlpha = 0.018f
+                val step = 72.dp.toPx()
                 var y = step
-                while (y < size.height * 0.40f) {
+                while (y < size.height * 0.38f) {
                     drawLine(
                         color = Color.White.copy(alpha = gridAlpha),
                         start = Offset(0f, y),
@@ -116,9 +117,9 @@ fun GameBoostAppBackground(
 @Composable
 fun GameBoostScreenHeader(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     icon: ImageVector? = null,
-    iconTint: Color = NeonPurpleBright,
+    iconTint: Color = ZeroXAccentBright,
     onBackClick: (() -> Unit)? = null,
     backButtonTestTag: String? = null,
     trailingContent: (@Composable () -> Unit)? = null
@@ -142,7 +143,7 @@ fun GameBoostScreenHeader(
                     border = BorderStroke(
                         1.dp,
                         Brush.linearGradient(
-                            listOf(NeonPurple.copy(alpha = 0.50f), DarkSurfaceBorderBright)
+                            listOf(ZeroXAccent.copy(alpha = 0.45f), DarkSurfaceBorderBright)
                         )
                     ),
                     modifier = Modifier
@@ -164,15 +165,15 @@ fun GameBoostScreenHeader(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = DarkSurfaceElevated,
-                    border = BorderStroke(1.dp, iconTint.copy(alpha = 0.45f)),
-                    modifier = Modifier.size(44.dp)
+                    border = BorderStroke(1.dp, iconTint.copy(alpha = 0.40f)),
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.radialGradient(
-                                    listOf(iconTint.copy(alpha = 0.24f), Color.Transparent)
+                                    listOf(iconTint.copy(alpha = 0.20f), Color.Transparent)
                                 )
                             ),
                         contentAlignment = Alignment.Center
@@ -181,7 +182,7 @@ fun GameBoostScreenHeader(
                             imageVector = icon,
                             contentDescription = null,
                             tint = iconTint,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -197,13 +198,15 @@ fun GameBoostScreenHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
@@ -234,7 +237,7 @@ fun GameBoostSurfaceCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.032f),
+                            Color.White.copy(alpha = 0.025f),
                             Color.Transparent
                         )
                     )
@@ -249,10 +252,11 @@ fun GameBoostSurfaceCard(
 @Composable
 fun GameBoostHeroCard(
     modifier: Modifier = Modifier,
-    accentStart: Color = NeonPurple,
-    accentEnd: Color = NeonCyan,
-    cornerRadius: Dp = 24.dp,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    accentStart: Color = ZeroXAccent,
+    accentEnd: Color = ZeroXAccentDeep,
+    cornerRadius: Dp = 22.dp,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentSpacing: Dp = 10.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
@@ -263,9 +267,9 @@ fun GameBoostHeroCard(
             width = 1.dp,
             brush = Brush.horizontalGradient(
                 listOf(
-                    accentStart.copy(alpha = 0.72f),
-                    NeonPurpleBright.copy(alpha = 0.45f),
-                    accentEnd.copy(alpha = 0.65f)
+                    accentStart.copy(alpha = 0.65f),
+                    DarkSurfaceBorderBright,
+                    accentEnd.copy(alpha = 0.48f)
                 )
             )
         )
@@ -275,14 +279,14 @@ fun GameBoostHeroCard(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            accentStart.copy(alpha = 0.14f),
-                            DarkSurfaceElevated.copy(alpha = 0.55f),
-                            accentEnd.copy(alpha = 0.05f)
+                            accentStart.copy(alpha = 0.13f),
+                            DarkSurfaceElevated.copy(alpha = 0.72f),
+                            DarkSurface
                         )
                     )
                 )
                 .padding(contentPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(contentSpacing),
             content = content
         )
     }
@@ -290,6 +294,7 @@ fun GameBoostHeroCard(
 
 /**
  * Clean 240-degree radial telemetry arc gauge drawn via Compose Canvas.
+ * Honors reduced-motion preferences so active state transitions snap cleanly when required.
  */
 @Composable
 fun TelemetryArcGauge(
@@ -300,9 +305,11 @@ fun TelemetryArcGauge(
     trackColor: Color = DarkSurfaceVariant,
     centerContent: @Composable BoxScope.() -> Unit = {}
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
+    val clampedTarget = progress.coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 320f),
+        targetValue = clampedTarget,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.85f, stiffness = 360f),
         label = "arc_progress"
     )
     Box(
@@ -316,7 +323,6 @@ fun TelemetryArcGauge(
             val startAngle = 150f
             val sweepTotal = 240f
 
-            // Track arc
             drawArc(
                 color = trackColor,
                 startAngle = startAngle,
@@ -327,7 +333,6 @@ fun TelemetryArcGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Active glowing gradient arc
             val activeSweep = (sweepTotal * animatedProgress).coerceAtLeast(if (animatedProgress > 0f) 6f else 0f)
             if (activeSweep > 0f) {
                 drawArc(
@@ -346,7 +351,6 @@ fun TelemetryArcGauge(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
 
-                // Tip indicator dot
                 val tipAngleRad = ((startAngle + activeSweep) * PI / 180.0).toFloat()
                 val radiusX = arcSize.width / 2f
                 val radiusY = arcSize.height / 2f
@@ -364,7 +368,7 @@ fun TelemetryArcGauge(
 }
 
 /**
- * Clean glass-pill segmented selector for modes/tabs without cramped filter chips.
+ * Clean charcoal segmented selector for gaming profiles without cramped chips.
  */
 @Composable
 fun <T> ZeroXSegmentedControl(
@@ -372,34 +376,37 @@ fun <T> ZeroXSegmentedControl(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    accentColor: Color = NeonPurpleBright
+    accentColor: Color = ZeroXAccentBright
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = DarkBackground.copy(alpha = 0.75f),
+        color = DarkBackground.copy(alpha = 0.85f),
         border = BorderStroke(1.dp, DarkSurfaceBorder)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
+                .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             options.forEach { (item, label) ->
                 val isSelected = item == selected
                 val bgColor by animateColorAsState(
                     targetValue = if (isSelected) accentColor.copy(alpha = 0.22f) else Color.Transparent,
+                    animationSpec = if (reducedMotion) tween(0) else tween(180),
                     label = "seg_bg"
                 )
                 val borderColor by animateColorAsState(
-                    targetValue = if (isSelected) accentColor.copy(alpha = 0.55f) else Color.Transparent,
+                    targetValue = if (isSelected) accentColor.copy(alpha = 0.60f) else Color.Transparent,
+                    animationSpec = if (reducedMotion) tween(0) else tween(180),
                     label = "seg_border"
                 )
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 36.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { onSelect(item) },
                     shape = RoundedCornerShape(10.dp),
@@ -407,7 +414,7 @@ fun <T> ZeroXSegmentedControl(
                     border = if (isSelected) BorderStroke(1.dp, borderColor) else null
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -428,7 +435,7 @@ fun <T> ZeroXSegmentedControl(
 @Composable
 fun SectionLabel(
     text: String,
-    accentColor: Color = NeonPurple,
+    accentColor: Color = ZeroXAccent,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -449,7 +456,7 @@ fun SectionLabel(
                     .clip(RoundedCornerShape(2.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(accentColor, NeonPurpleBright.copy(alpha = 0.70f))
+                            listOf(accentColor, ZeroXAccentBright.copy(alpha = 0.72f))
                         )
                     )
             )
@@ -457,7 +464,7 @@ fun SectionLabel(
                 text = text.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
-                letterSpacing = 1.3.sp,
+                letterSpacing = 1.2.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -475,7 +482,7 @@ fun StatusPillBadge(
     showDot: Boolean = true
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(999.dp),
         color = color.copy(alpha = 0.14f),
         border = BorderStroke(1.dp, color.copy(alpha = 0.42f))
@@ -512,8 +519,8 @@ fun PrimaryGradientButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    startColor: Color = GamingBlue,
-    endColor: Color = NeonPurpleBright,
+    startColor: Color = ZeroXAccentDeep,
+    endColor: Color = ZeroXAccentBright,
     contentColor: Color = Color.White
 ) {
     Button(
@@ -521,8 +528,8 @@ fun PrimaryGradientButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
+            .heightIn(min = 48.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
             disabledContainerColor = DarkSurfaceVariant,
@@ -533,16 +540,16 @@ fun PrimaryGradientButton(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(
-                    if (enabled) Brush.horizontalGradient(listOf(startColor, NeonPurple, endColor))
+                    if (enabled) Brush.horizontalGradient(listOf(startColor, ZeroXAccent, endColor))
                     else Brush.horizontalGradient(listOf(DarkSurfaceVariant, DarkSurfaceVariant))
                 ),
             contentAlignment = Alignment.Center
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -559,7 +566,9 @@ fun PrimaryGradientButton(
                     color = if (enabled) contentColor else TextMuted,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = 0.7.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -572,23 +581,26 @@ fun GameBoostEmptyState(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    accentColor: Color = NeonPurpleBright,
+    accentColor: Color = ZeroXAccentBright,
     actionLabel: String? = null,
-    onActionClick: (() -> Unit)? = null
+    onActionClick: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryActionClick: (() -> Unit)? = null,
+    compact: Boolean = false
 ) {
     GameBoostSurfaceCard(
         modifier = modifier,
         containerColor = DarkSurface,
         borderColor = DarkSurfaceBorder,
-        contentPadding = PaddingValues(28.dp)
+        contentPadding = PaddingValues(if (compact) 14.dp else 24.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
         ) {
             Surface(
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(if (compact) 44.dp else 60.dp),
                 shape = CircleShape,
                 color = accentColor.copy(alpha = 0.14f),
                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.38f))
@@ -596,15 +608,15 @@ fun GameBoostEmptyState(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = null,
+                        contentDescription = title,
                         tint = accentColor,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(if (compact) 22.dp else 28.dp)
                     )
                 }
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -630,38 +642,83 @@ fun GameBoostEmptyState(
                     )
                 }
             }
+            if (!secondaryActionLabel.isNullOrBlank() && onSecondaryActionClick != null) {
+                TextButton(
+                    onClick = onSecondaryActionClick,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = secondaryActionLabel,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
         }
     }
 }
 
+/**
+ * Battery-friendly & reduced-motion-aware loading skeleton.
+ * Stops pulsing when Power Save / Reduced Motion is active or lifecycle is paused.
+ */
 @Composable
 fun GameBoostLoadingSkeleton(
     itemCount: Int = 3,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    statusLabel: String? = null
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "skeleton_pulse")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.55f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "skeleton_alpha"
-    )
+    val reducedMotion = rememberReducedMotionEnabled()
+    val isUiActive = rememberIsUiActive()
+
+    val alpha = if (reducedMotion || !isUiActive) {
+        0.38f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "skeleton_pulse")
+        val animatedAlpha by infiniteTransition.animateFloat(
+            initialValue = 0.26f,
+            targetValue = 0.48f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1050, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "skeleton_alpha"
+        )
+        animatedAlpha
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (!statusLabel.isNullOrBlank()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 2.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = ZeroXAccentBright,
+                    trackColor = DarkSurfaceVariant
+                )
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary
+                )
+            }
+        }
         repeat(itemCount) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(62.dp),
                 shape = RoundedCornerShape(16.dp),
                 color = DarkSurfaceVariant.copy(alpha = alpha),
-                border = BorderStroke(1.dp, DarkSurfaceBorder.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, DarkSurfaceBorder.copy(alpha = 0.55f))
             ) {}
         }
     }
@@ -674,55 +731,79 @@ fun GameBoostErrorBanner(
     modifier: Modifier = Modifier,
     isWarning: Boolean = false,
     actionLabel: String? = null,
-    onActionClick: (() -> Unit)? = null
+    onActionClick: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryActionClick: (() -> Unit)? = null
 ) {
     val tint = if (isWarning) NeonOrange else NeonRed
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = tint.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.45f))
+        color = tint.copy(alpha = 0.11f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.42f))
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.ErrorOutline,
-                contentDescription = title,
-                tint = tint,
-                modifier = Modifier.size(22.dp)
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = tint,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Default.ErrorOutline,
+                    contentDescription = title,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
                 )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextPrimary
-                )
-            }
-            if (!actionLabel.isNullOrBlank() && onActionClick != null) {
-                TextButton(
-                    onClick = onActionClick,
-                    modifier = Modifier.heightIn(min = 48.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(16.dp)
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = tint,
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(actionLabel, color = tint, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary
+                    )
+                }
+            }
+            if ((!actionLabel.isNullOrBlank() && onActionClick != null) ||
+                (!secondaryActionLabel.isNullOrBlank() && onSecondaryActionClick != null)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!secondaryActionLabel.isNullOrBlank() && onSecondaryActionClick != null) {
+                        TextButton(
+                            onClick = onSecondaryActionClick,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(secondaryActionLabel, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (!actionLabel.isNullOrBlank() && onActionClick != null) {
+                        TextButton(
+                            onClick = onActionClick,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(actionLabel, color = tint, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }

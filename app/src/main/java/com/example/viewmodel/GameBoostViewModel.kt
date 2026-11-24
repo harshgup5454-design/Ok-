@@ -9,9 +9,12 @@ import com.example.service.GamingOverlayService
 import com.example.smartgaming.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class DiagnosticItem(
     val title: String,
@@ -210,49 +213,61 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
     fun refreshStats(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val stats = DeviceMonitor.getDeviceStats(context)
-                _deviceStats.update { stats }
-
-                val protection = GamingProtectionEngine.evaluate(
-                    stats = stats,
-                    sessionSeconds = _benchmarkSeconds.value,
-                    longSessionThresholdMinutes = overlayConfig.value.longSessionReminderMinutes
-                )
-                _protectionStatus.update { protection }
-                SmartGamingManager.updateSessionTelemetry(
-                    stats = stats,
-                    sessionSeconds = _benchmarkSeconds.value,
-                    longSessionReminderMinutes = overlayConfig.value.longSessionReminderMinutes
-                )
-
-                val netStats = NetworkMonitor.getNetworkStats(context)
-                _networkStats.update { current ->
-                    netStats.copy(
-                        pingMs = current.pingMs,
-                        secondaryPingMs = current.secondaryPingMs,
-                        minPingMs = current.minPingMs,
-                        maxPingMs = current.maxPingMs,
-                        jitterMs = current.jitterMs,
-                        dnsResolutionMs = current.dnsResolutionMs,
-                        packetLossPercent = current.packetLossPercent,
-                        timeoutCount = current.timeoutCount,
-                        connectionSuccessRate = current.connectionSuccessRate,
-                        stabilityRating = if (netStats.isConnected && current.pingMs > 0) current.stabilityRating else netStats.stabilityRating,
-                        downloadSpeedMbps = current.downloadSpeedMbps,
-                        uploadSpeedMbps = current.uploadSpeedMbps,
-                        throughputNote = current.throughputNote
-                    )
-                }
-
-                val bottleneck = GamingPerformanceAssistant.analyzeBottlenecks(stats, _networkStats.value)
-                _bottleneckAnalysis.update { bottleneck }
-                SmartGamingManager.updateNetworkTelemetry(_networkStats.value)
-                SmartGamingManager.refreshUsageAccessStatus(context)
-
-                refreshDiagnosticsInternal(context, stats)
-                evaluateAdvisorRules()
+                refreshStatsInternal(context, forceFresh = true)
             } catch (_: Exception) {}
         }
+    }
+
+    private suspend fun refreshStatsInternal(context: Context, forceFresh: Boolean = false): DeviceStats = withContext(Dispatchers.IO) {
+        if (forceFresh) {
+            DeviceMonitor.invalidateCache()
+        }
+        val stats = DeviceMonitor.getDeviceStatsCached(context, maxAgeMs = if (forceFresh) 0L else 1500L)
+        _deviceStats.update { stats }
+
+        val protection = GamingProtectionEngine.evaluate(
+            stats = stats,
+            sessionSeconds = _benchmarkSeconds.value,
+            longSessionThresholdMinutes = overlayConfig.value.longSessionReminderMinutes
+        )
+        _protectionStatus.update { protection }
+        SmartGamingManager.updateSessionTelemetry(
+            stats = stats,
+            sessionSeconds = _benchmarkSeconds.value,
+            longSessionReminderMinutes = overlayConfig.value.longSessionReminderMinutes
+        )
+
+        val netStats = NetworkMonitor.getNetworkStats(context)
+        _networkStats.update { current ->
+            netStats.copy(
+                pingMs = current.pingMs,
+                secondaryPingMs = current.secondaryPingMs,
+                minPingMs = current.minPingMs,
+                maxPingMs = current.maxPingMs,
+                jitterMs = current.jitterMs,
+                dnsResolutionMs = current.dnsResolutionMs,
+                packetLossPercent = current.packetLossPercent,
+                timeoutCount = current.timeoutCount,
+                connectionSuccessRate = current.connectionSuccessRate,
+                stabilityRating = if (netStats.isConnected && current.pingMs > 0) current.stabilityRating else netStats.stabilityRating,
+                downloadSpeedMbps = current.downloadSpeedMbps,
+                uploadSpeedMbps = current.uploadSpeedMbps,
+                isDownloadMeasured = current.isDownloadMeasured,
+                isUploadMeasured = current.isUploadMeasured,
+                linkDownstreamEstMbps = netStats.linkDownstreamEstMbps ?: current.linkDownstreamEstMbps,
+                linkUpstreamEstMbps = netStats.linkUpstreamEstMbps ?: current.linkUpstreamEstMbps,
+                throughputNote = current.throughputNote
+            )
+        }
+
+        val bottleneck = GamingPerformanceAssistant.analyzeBottlenecks(stats, _networkStats.value)
+        _bottleneckAnalysis.update { bottleneck }
+        SmartGamingManager.updateNetworkTelemetry(_networkStats.value)
+        SmartGamingManager.refreshUsageAccessStatus(context)
+
+        refreshDiagnosticsInternal(context, stats)
+        evaluateAdvisorRules()
+        stats
     }
 
     fun evaluateAdvisorRules() {
@@ -343,21 +358,36 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _isScanning.update { true }
             _diagnosticResults.update { emptyList() }
-            delay(1200)
 
-            refreshStats(context)
-            val burstResult = NetworkMonitor.measurePingStability()
+            val (stats, burstResult) = coroutineScope {
+                val statsDeferred = async(Dispatchers.IO) {
+                    try {
+                        refreshStatsInternal(context, forceFresh = true)
+                    } catch (_: Exception) {
+                        DeviceMonitor.getDeviceStats(context)
+                    }
+                }
+                val burstDeferred = async(Dispatchers.IO) {
+                    NetworkMonitor.measurePingStability()
+                }
+                statsDeferred.await() to burstDeferred.await()
+            }
+
             _networkStats.update {
                 it.copy(
                     pingMs = burstResult.avgPing,
+                    secondaryPingMs = burstResult.secondaryPing,
                     minPingMs = burstResult.minPing,
                     maxPingMs = burstResult.maxPing,
                     jitterMs = burstResult.jitter,
+                    dnsResolutionMs = burstResult.dnsTimeMs,
+                    packetLossPercent = burstResult.packetLossPercent,
+                    timeoutCount = burstResult.timeoutCount,
+                    connectionSuccessRate = burstResult.successRate,
                     stabilityRating = burstResult.rating
                 )
             }
 
-            val stats = _deviceStats.value
             val netStats = _networkStats.value
 
             val results = mutableListOf<DiagnosticItem>()
@@ -547,6 +577,10 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(
                         downloadSpeedMbps = result.downloadMbps,
                         uploadSpeedMbps = result.uploadMbps,
+                        isDownloadMeasured = result.isDownloadMeasured,
+                        isUploadMeasured = result.isUploadMeasured,
+                        linkDownstreamEstMbps = result.linkDownstreamEstMbps ?: it.linkDownstreamEstMbps,
+                        linkUpstreamEstMbps = result.linkUpstreamEstMbps ?: it.linkUpstreamEstMbps,
                         throughputNote = result.note
                     )
                 }
@@ -624,6 +658,25 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteGameProfilePermanently(profileId: String) {
         viewModelScope.launch {
             gameSpaceRepository.deleteProfile(profileId)
+        }
+    }
+
+    fun syncInstalledGameStatuses(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                for (profile in gameProfiles.value) {
+                    val isInst = GameSpaceManager.isPackageInstalled(context, profile.packageName)
+                    if (profile.isInstalled != isInst) {
+                        gameSpaceRepository.saveProfile(profile.copy(isInstalled = isInst))
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun releaseTransientUiCaches() {
+        if (_installedApps.value.isNotEmpty()) {
+            _installedApps.update { emptyList() }
         }
     }
 
@@ -802,11 +855,14 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
         // 8. Launch selected game directly via standard Android launch intent
         if (targetPackage.isNotBlank() && !allowWithoutGameLaunch) {
             val launched = GameSpaceManager.launchGame(context, targetPackage)
-            if (launched && selectedProfile != null) {
-                viewModelScope.launch {
-                    gameSpaceRepository.saveProfile(
-                        selectedProfile.copy(lastPlayedTimestamp = System.currentTimeMillis())
-                    )
+            if (launched) {
+                releaseTransientUiCaches()
+                if (selectedProfile != null) {
+                    viewModelScope.launch {
+                        gameSpaceRepository.saveProfile(
+                            selectedProfile.copy(lastPlayedTimestamp = System.currentTimeMillis())
+                        )
+                    }
                 }
             }
         }
@@ -842,6 +898,7 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
             if (autoTrackSession) {
+                releaseTransientUiCaches()
                 if (PermissionManager.isOverlayPermissionGranted(context)) {
                     GamingOverlayService.startOverlay(context, autoStartedBySession = true)
                 }
@@ -854,7 +911,7 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
                         packageName = profile.packageName,
                         graphicsSettings = profile.recommendedGraphics,
                         autopilotMode = if (SmartGamingManager.autopilotState.value.isAutopilotEnabled) mappedProfileType.displayName else "Manual",
-                        fpsSource = "OEM / OS Telemetry (${profile.fpsLock} FPS Target)",
+                        fpsSource = "PowerManager Thermal Telemetry (Target Note: ${profile.fpsLock} FPS)",
                         testNotes = "Launched directly from Gaming Space. Mode: ${profile.performanceMode.displayName}"
                     )
                 }
@@ -888,19 +945,22 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
         activeObservedMinFps = observedMinFps
         activeTestNotes = testNotes
 
-        val initialStats = DeviceMonitor.getDeviceStats(context)
+        val initialStats = DeviceMonitor.getDeviceStatsCached(context, maxAgeMs = 1500L)
         startBatteryLevel = initialStats.batteryLevelPercent
         startThermalStatus = initialStats.powerManagerThermalStatus
 
         currentSnapshots.clear()
         _benchmarkSeconds.update { 0 }
         _isBenchmarking.update { true }
+        GamingOverlayService.setViewModelTelemetryActive(true)
 
         benchmarkJob = viewModelScope.launch {
             while (_isBenchmarking.value) {
                 val cadenceMs = SmartGamingManager.autopilotState.value.monitoringIntervalMs.coerceIn(2000L, 15000L)
                 delay(cadenceMs)
-                val stats = DeviceMonitor.getDeviceStats(context)
+                val stats = withContext(Dispatchers.IO) {
+                    DeviceMonitor.getDeviceStatsCached(context, maxAgeMs = 1000L)
+                }
                 val net = _networkStats.value
                 val elapsed = ((System.currentTimeMillis() - activeSessionStartTimeMs) / 1000L).toInt().coerceAtLeast(_benchmarkSeconds.value + 1)
                 _benchmarkSeconds.update { elapsed }
@@ -939,6 +999,7 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         if (!_isBenchmarking.value) return
         _isBenchmarking.update { false }
+        GamingOverlayService.setViewModelTelemetryActive(false)
         benchmarkJob?.cancel()
         benchmarkJob = null
         _activeMonitoredGame.update { null }
@@ -1327,6 +1388,12 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateOverlayConfig(context: Context, transform: (OverlayConfig) -> OverlayConfig) {
         OverlayPreferences.update(context, transform)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        GamingOverlayService.setViewModelTelemetryActive(false)
+        stopSmartAimSensors()
     }
 }
 

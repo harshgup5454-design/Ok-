@@ -8,10 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,11 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,6 +130,13 @@ fun DashboardScreen(
         else installedGames.firstOrNull { it.name == selectedGameName }
     }
 
+    val installedCount = remember(installedGames) {
+        installedGames.count { it.isInLibrary && it.isInstalled }
+    }
+    val savedCount = remember(installedGames) {
+        installedGames.count { it.isInLibrary }
+    }
+
     val formattedSessionTime = remember(benchmarkSeconds) {
         val mins = benchmarkSeconds / 60
         val secs = benchmarkSeconds % 60
@@ -157,10 +162,10 @@ fun DashboardScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .testTag("dashboard_lazy_column"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // 1. ZEROX BOOST BRAND HEADER
+                // 1. COMPACT ZEROX BOOST HEADER
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -177,33 +182,26 @@ fun DashboardScreen(
                                 contentDescription = "ZeroX Boost Logo",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.Black)
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(DarkSurface)
                                     .border(
-                                        1.5.dp,
-                                        Brush.linearGradient(listOf(NeonPurpleBright, NeonPurple, NeonCyan)),
-                                        RoundedCornerShape(12.dp)
+                                        1.2.dp,
+                                        Brush.linearGradient(listOf(ZeroXAccentBright, ZeroXAccentDeep)),
+                                        RoundedCornerShape(10.dp)
                                     )
-                                    .padding(4.dp)
+                                    .padding(3.dp)
                                     .testTag("dashboard_brand_logo")
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = "ZeroX BOOST",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.1.sp
-                                )
-                                Text(
-                                    text = stats.deviceModel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "ZeroX BOOST",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.0.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         Row(
@@ -212,10 +210,10 @@ fun DashboardScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (isPremium) NeonPurple.copy(alpha = 0.22f) else DarkSurfaceElevated,
+                                color = if (isPremium) ZeroXAccent.copy(alpha = 0.20f) else DarkSurfaceElevated,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isPremium) NeonPurpleBright else DarkSurfaceBorderBright
+                                    if (isPremium) ZeroXAccentBright else DarkSurfaceBorderBright
                                 ),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
@@ -230,12 +228,12 @@ fun DashboardScreen(
                                     Icon(
                                         Icons.Default.Stars,
                                         contentDescription = "Pro",
-                                        tint = NeonPurpleBright,
+                                        tint = ZeroXAccentSoft,
                                         modifier = Modifier.size(13.dp)
                                     )
                                     Text(
                                         text = if (isPremium) "PRO" else "GO PRO",
-                                        color = NeonPurpleBright,
+                                        color = ZeroXAccentSoft,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -244,78 +242,21 @@ fun DashboardScreen(
 
                             StatusPillBadge(
                                 text = "${stats.displayRefreshRate.toInt()} Hz",
-                                color = NeonGreen
+                                color = if (stats.displayRefreshRate >= 90f) NeonGreen else NeonCyan
                             )
                         }
                     }
                 }
 
-                // 2. SYSTEM READINESS & THERMAL PROTECTION STRIP
-                item {
-                    DashboardProtectionBanner(
-                        protectionStatus = protectionStatus,
-                        onOpenSmartGaming = onNavigateToSmartGaming
-                    )
-                }
-
-                // 3. LIVE HARDWARE TELEMETRY 2x2 BENTO GRID
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            VisualGaugeCard(
-                                modifier = Modifier.weight(1f),
-                                title = "RAM Usage",
-                                value = "${stats.memoryUsagePercent}%",
-                                subtitle = "${stats.availableMemoryGb} GB Free",
-                                icon = Icons.Default.Memory,
-                                accentColor = if (stats.memoryUsagePercent > 85) NeonOrange else NeonCyan,
-                                progress = stats.memoryUsagePercent / 100f
-                            )
-                            val hasBatteryTemp = stats.batteryTemperatureC > 0f
-                            VisualGaugeCard(
-                                modifier = Modifier.weight(1f),
-                                title = "Battery & Temp",
-                                value = if (hasBatteryTemp) "${stats.batteryTemperatureC}°C" else "N/A",
-                                subtitle = "${stats.batteryLevelPercent}% • ${stats.powerSource}",
-                                icon = Icons.Default.BatteryChargingFull,
-                                accentColor = if (!hasBatteryTemp) TextSecondary else if (stats.batteryTemperatureC >= 39.5f) NeonRed else NeonGreen,
-                                progress = if (hasBatteryTemp) (stats.batteryTemperatureC / 50f).coerceIn(0f, 1f) else 0.05f
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            VisualGaugeCard(
-                                modifier = Modifier.weight(1f),
-                                title = "OS Thermal",
-                                value = stats.powerManagerThermalStatus.take(10),
-                                subtitle = if (stats.thermalHeadroom >= 0f) "Headroom ${(stats.thermalHeadroom * 100).toInt()}%" else "PowerManager",
-                                icon = Icons.Default.Thermostat,
-                                accentColor = if (stats.powerManagerThermalStatusCode >= 2) NeonRed else if (stats.powerManagerThermalStatusCode == 1) NeonOrange else NeonGreen,
-                                progress = if (stats.powerManagerThermalStatusCode >= 2) 0.85f else 0.25f
-                            )
-                            VisualGaugeCard(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { onNavigateToNetwork() },
-                                title = "Network",
-                                value = if (networkStats.pingMs < 0) "Not Tested" else "${networkStats.pingMs} ms",
-                                subtitle = if (networkStats.isConnected) "${networkStats.connectionType} • ±${networkStats.jitterMs}ms" else "Offline",
-                                icon = Icons.Default.Wifi,
-                                accentColor = if (networkStats.jitterMs > 25) NeonOrange else NeonPurpleBright,
-                                progress = if (networkStats.pingMs > 0) (networkStats.pingMs / 150f).coerceIn(0.1f, 1f) else 0.15f
-                            )
-                        }
-                    }
-                }
-
-                // 4. ZEROX COMMAND DECK HERO (Game Target + Mode Segmented Control + Launch CTA)
+                // 2. FEATURED GAME / SESSION HERO CARD (ONE CLEAR PRIMARY ACTION)
                 item {
                     GameBoostHeroCard(
-                        accentStart = NeonPurple,
-                        accentEnd = NeonCyan,
-                        contentPadding = PaddingValues(16.dp)
+                        accentStart = ZeroXAccent,
+                        accentEnd = ZeroXAccentDeep,
+                        cornerRadius = 18.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentSpacing = 4.dp
                     ) {
-                        // Top Row: Target selector + Autopilot Switch
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -323,7 +264,7 @@ fun DashboardScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = DarkBackground.copy(alpha = 0.72f),
+                                color = DarkBackground.copy(alpha = 0.85f),
                                 border = BorderStroke(1.dp, DarkSurfaceBorderBright),
                                 modifier = Modifier
                                     .weight(1f)
@@ -332,7 +273,7 @@ fun DashboardScreen(
                                     .testTag("dashboard_game_selector")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -344,8 +285,8 @@ fun DashboardScreen(
                                         Icon(
                                             Icons.Default.SportsEsports,
                                             contentDescription = null,
-                                            tint = NeonPurpleBright,
-                                            modifier = Modifier.size(17.dp)
+                                            tint = ZeroXAccentBright,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Text(
                                             text = selectedGameName,
@@ -359,31 +300,31 @@ fun DashboardScreen(
                                     Icon(
                                         imageVector = if (isGameSelectorExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                         contentDescription = "Select Game",
-                                        tint = NeonCyan,
+                                        tint = ZeroXAccentSoft,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (autopilotState.isAutopilotEnabled) NeonCyan.copy(alpha = 0.12f) else DarkBackground.copy(alpha = 0.72f),
+                                color = if (autopilotState.isAutopilotEnabled) ZeroXAccent.copy(alpha = 0.14f) else DarkBackground.copy(alpha = 0.85f),
                                 border = BorderStroke(
                                     1.dp,
-                                    if (autopilotState.isAutopilotEnabled) NeonCyan.copy(alpha = 0.45f) else DarkSurfaceBorder
+                                    if (autopilotState.isAutopilotEnabled) ZeroXAccent.copy(alpha = 0.45f) else DarkSurfaceBorder
                                 )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(start = 10.dp, end = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(start = 8.dp, end = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = "AUTO",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (autopilotState.isAutopilotEnabled) NeonCyan else TextMuted,
+                                        color = if (autopilotState.isAutopilotEnabled) ZeroXAccentSoft else TextMuted,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Switch(
@@ -391,8 +332,8 @@ fun DashboardScreen(
                                         onCheckedChange = onToggleAutopilot,
                                         modifier = Modifier.testTag("dashboard_autopilot_switch"),
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.Black,
-                                            checkedTrackColor = NeonCyan,
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = ZeroXAccent,
                                             uncheckedThumbColor = TextSecondary,
                                             uncheckedTrackColor = DarkSurfaceVariant
                                         )
@@ -405,9 +346,9 @@ fun DashboardScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(DarkBackground.copy(alpha = 0.85f))
-                                    .border(1.dp, DarkSurfaceBorderBright, RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(DarkBackground.copy(alpha = 0.90f))
+                                    .border(1.dp, DarkSurfaceBorderBright, RoundedCornerShape(12.dp))
                                     .padding(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -427,19 +368,18 @@ fun DashboardScreen(
                                     ) {
                                         Text(
                                             text = game,
-                                            color = if (selectedGameName == game) NeonPurpleBright else TextPrimary,
+                                            color = if (selectedGameName == game) ZeroXAccentBright else TextPrimary,
                                             fontSize = 12.5.sp,
                                             fontWeight = if (selectedGameName == game) FontWeight.Bold else FontWeight.Normal
                                         )
                                         if (selectedGameName == game) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = NeonPurpleBright, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
                             }
                         }
 
-                        // Clean Segmented Profile Switcher
                         ZeroXSegmentedControl(
                             options = listOf(
                                 ProfileType.SMOOTHNESS_FOCUS to "Stability",
@@ -448,16 +388,15 @@ fun DashboardScreen(
                             ),
                             selected = autopilotState.activeProfile,
                             onSelect = onSelectAutopilotProfile,
-                            accentColor = NeonPurpleBright
+                            accentColor = ZeroXAccentBright
                         )
 
-                        // Session Action CTA
                         if (!isBenchmarking) {
                             PrimaryGradientButton(
-                                text = "START GAMING SESSION",
+                                text = "Start Session",
                                 icon = Icons.Default.FlashOn,
-                                startColor = GamingBlue,
-                                endColor = NeonPurpleBright,
+                                startColor = ZeroXAccentDeep,
+                                endColor = ZeroXAccentBright,
                                 contentColor = Color.White,
                                 onClick = {
                                     if (onStartGamingSession != null) {
@@ -483,13 +422,13 @@ fun DashboardScreen(
                         } else {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                color = DarkBackground.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = DarkBackground.copy(alpha = 0.88f),
                                 border = BorderStroke(1.dp, NeonGreen.copy(alpha = 0.65f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -498,9 +437,9 @@ fun DashboardScreen(
                                     ) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(NeonGreen))
-                                            Text("SESSION ACTIVE", color = NeonGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp)
+                                            Text("Session Active", color = NeonGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
-                                        Text(formattedSessionTime, style = TelemetryMonoStyle.copy(fontSize = 20.sp), color = TextPrimary)
+                                        Text(formattedSessionTime, style = TelemetryMonoStyle.copy(fontSize = 18.sp), color = TextPrimary)
                                     }
 
                                     Row(
@@ -516,7 +455,7 @@ fun DashboardScreen(
                                             border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.55f)),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan)
                                         ) {
-                                            Text("Open HUD", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text("HUD", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
                                         Button(
                                             onClick = { onStopBenchmark(null, null) },
@@ -530,7 +469,7 @@ fun DashboardScreen(
                                         ) {
                                             Icon(Icons.Default.Stop, contentDescription = null, tint = NeonRed, modifier = Modifier.size(17.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("STOP GAMING SESSION", color = NeonRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                                            Text("Stop Session", color = NeonRed, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                                         }
                                     }
                                 }
@@ -539,73 +478,89 @@ fun DashboardScreen(
                     }
                 }
 
-                // 5. QUICK GAMING UTILITIES DECK
+                // 3. THREE-TILE SUMMARY ROW (Game Library, Gaming Tools, System/Thermal Status)
                 item {
-                    SectionLabel("Quick Utilities", accentColor = NeonPurpleBright)
+                    DashboardSummaryRow(
+                        installedGamesCount = installedCount,
+                        savedGamesCount = savedCount,
+                        toolsCount = 6,
+                        protectionStatus = protectionStatus,
+                        batteryTempC = stats.batteryTemperatureC,
+                        onOpenGameLibrary = onNavigateToGamingSpace,
+                        onOpenTools = onRunScanClick,
+                        onOpenSmartGaming = onNavigateToSmartGaming
+                    )
                 }
 
+                // 4. LIVE HARDWARE TELEMETRY 2x2 BENTO GRID (Semantic Status Colors Only)
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        DashboardToolShortcutTile(
-                            icon = Icons.Default.SportsEsports,
-                            label = "Game Space",
-                            tint = NeonCyan,
-                            onClick = onNavigateToGamingSpace
-                        )
-                        DashboardToolShortcutTile(
-                            icon = Icons.Default.Security,
-                            label = "Diagnostics",
-                            tint = NeonGreen,
-                            onClick = onRunScanClick
-                        )
-                        DashboardToolShortcutTile(
-                            icon = Icons.Default.Wifi,
-                            label = "Network",
-                            tint = NeonPurpleBright,
-                            onClick = onNavigateToNetwork
-                        )
-                        DashboardToolShortcutTile(
-                            icon = Icons.Default.Speed,
-                            label = "Benchmarks",
-                            tint = ElectricBlue,
-                            onClick = onNavigateToBenchmark
-                        )
-                        DashboardToolShortcutTile(
-                            icon = Icons.Default.GpsFixed,
-                            label = "Aim & Control",
-                            tint = NeonRed,
-                            onClick = onNavigateToAim
-                        )
-                        DashboardToolShortcutTile(
-                            icon = Icons.Default.AutoMode,
-                            label = "Autopilot",
-                            tint = NeonOrange,
-                            onClick = onNavigateToSmartGaming
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            VisualGaugeCard(
+                                modifier = Modifier.weight(1f),
+                                title = "RAM Usage",
+                                value = "${stats.memoryUsagePercent}%",
+                                subtitle = "${stats.availableMemoryGb} GB free",
+                                icon = Icons.Default.Memory,
+                                accentColor = if (stats.memoryUsagePercent > 85) NeonOrange else NeonCyan,
+                                progress = stats.memoryUsagePercent / 100f
+                            )
+                            val hasBatteryTemp = stats.batteryTemperatureC > 0f
+                            VisualGaugeCard(
+                                modifier = Modifier.weight(1f),
+                                title = "Battery & Temp",
+                                value = if (hasBatteryTemp) "${stats.batteryTemperatureC}°C" else "N/A",
+                                subtitle = "${stats.batteryLevelPercent}% • ${stats.powerSource}",
+                                icon = Icons.Default.BatteryChargingFull,
+                                accentColor = if (!hasBatteryTemp) TextSecondary else if (stats.batteryTemperatureC >= 39.5f) NeonRed else NeonGreen,
+                                progress = if (hasBatteryTemp) (stats.batteryTemperatureC / 50f).coerceIn(0f, 1f) else 0.05f
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val hasHeadroom = stats.thermalHeadroom >= 0f
+                            VisualGaugeCard(
+                                modifier = Modifier.weight(1f),
+                                title = "Headroom",
+                                value = if (hasHeadroom) "${(stats.thermalHeadroom * 100).toInt()}%" else "N/A",
+                                subtitle = stats.powerManagerThermalStatus.take(10),
+                                icon = Icons.Default.Thermostat,
+                                accentColor = if (stats.powerManagerThermalStatusCode >= 2) NeonRed else if (stats.powerManagerThermalStatusCode == 1) NeonOrange else NeonGreen,
+                                progress = if (hasHeadroom) stats.thermalHeadroom.coerceIn(0.05f, 1f) else 0.25f
+                            )
+                            VisualGaugeCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onNavigateToNetwork() },
+                                title = "Network",
+                                value = if (networkStats.pingMs < 0) "Tap to test" else "${networkStats.pingMs} ms",
+                                subtitle = if (networkStats.isConnected) "${networkStats.connectionType} • ±${networkStats.jitterMs}ms" else "Offline",
+                                icon = Icons.Default.Wifi,
+                                accentColor = if (!networkStats.isConnected || networkStats.jitterMs > 25) NeonOrange else NeonCyan,
+                                progress = if (networkStats.pingMs > 0) (networkStats.pingMs / 150f).coerceIn(0.1f, 1f) else 0.15f
+                            )
+                        }
                     }
                 }
 
-                // 6. QUICK LAUNCH & RECENT ACTIVITY
+                // 5. HORIZONTAL INSTALLED GAMES ROW WITH "SEE ALL" ACTION
                 item {
-                    DashboardQuickLaunchAndRecentCard(
+                    DashboardInstalledGamesRow(
                         installedGames = installedGames,
                         latestSession = benchmarkSessions.firstOrNull(),
+                        context = context,
                         onLaunchGame = onLaunchGame,
                         onNavigateToGamingSpace = onNavigateToGamingSpace,
                         onNavigateToReports = onNavigateToReports
                     )
                 }
 
-                // 7. FLOATING GAMING SIDEBAR QUICK CONTROL CARD
+                // 6. FLOATING GAMING SIDEBAR QUICK CONTROL CARD
                 item {
                     GameBoostSurfaceCard(
                         modifier = Modifier.testTag("dashboard_sidebar_quick_card"),
-                        borderColor = if (isOverlayRunning) NeonCyan.copy(alpha = 0.50f) else DarkSurfaceBorder
+                        borderColor = if (isOverlayRunning) ZeroXAccent.copy(alpha = 0.55f) else DarkSurfaceBorder,
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -613,44 +568,44 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Surface(
-                                    modifier = Modifier.size(40.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isOverlayRunning) NeonCyan.copy(alpha = 0.16f) else DarkSurfaceElevated,
-                                    border = BorderStroke(1.dp, if (isOverlayRunning) NeonCyan.copy(alpha = 0.35f) else DarkSurfaceBorder)
+                                    modifier = Modifier.size(38.dp),
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (isOverlayRunning) ZeroXAccent.copy(alpha = 0.16f) else DarkSurfaceElevated,
+                                    border = BorderStroke(1.dp, if (isOverlayRunning) ZeroXAccent.copy(alpha = 0.40f) else DarkSurfaceBorder)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.Layers,
-                                            contentDescription = "Floating Sidebar",
-                                            tint = if (isOverlayRunning) NeonCyan else TextSecondary,
-                                            modifier = Modifier.size(20.dp)
+                                            contentDescription = "Sidebar",
+                                            tint = if (isOverlayRunning) ZeroXAccentBright else TextSecondary,
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                 }
                                 Column {
                                     Text(
-                                        text = "Floating Gaming Sidebar",
+                                        text = "Sidebar",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = TextPrimary,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = when {
-                                            isOverlayRunning -> "Active over games"
-                                            hasOverlayPerm -> "Ready to launch"
-                                            else -> "Overlay permission needed"
+                                            isOverlayRunning -> "Active"
+                                            hasOverlayPerm -> "Ready"
+                                            else -> "Allow overlay"
                                         },
                                         color = when {
                                             isOverlayRunning -> NeonGreen
                                             hasOverlayPerm -> TextSecondary
                                             else -> NeonOrange
                                         },
-                                        style = MaterialTheme.typography.bodySmall
+                                        style = MaterialTheme.typography.labelSmall
                                     )
                                 }
                             }
@@ -664,7 +619,7 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = "Sidebar Settings",
-                                    tint = NeonPurpleBright,
+                                    tint = ZeroXAccentSoft,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -695,7 +650,7 @@ fun DashboardScreen(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = when {
                                         isOverlayRunning -> NeonRed.copy(alpha = 0.2f)
-                                        hasOverlayPerm -> NeonCyan
+                                        hasOverlayPerm -> ZeroXAccent
                                         else -> NeonOrange
                                     }
                                 )
@@ -707,17 +662,25 @@ fun DashboardScreen(
                                         else -> Icons.Default.LockOpen
                                     },
                                     contentDescription = null,
-                                    tint = if (isOverlayRunning) NeonRed else Color.Black,
+                                    tint = when {
+                                        isOverlayRunning -> NeonRed
+                                        hasOverlayPerm -> Color.White
+                                        else -> Color.Black
+                                    },
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = when {
-                                        isOverlayRunning -> "Stop Sidebar"
-                                        hasOverlayPerm -> "Enable Sidebar"
-                                        else -> "Grant Overlay"
+                                        isOverlayRunning -> "Stop"
+                                        hasOverlayPerm -> "Enable"
+                                        else -> "Grant"
                                     },
-                                    color = if (isOverlayRunning) NeonRed else Color.Black,
+                                    color = when {
+                                        isOverlayRunning -> NeonRed
+                                        hasOverlayPerm -> Color.White
+                                        else -> Color.Black
+                                    },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -737,32 +700,43 @@ fun DashboardScreen(
                         }
 
                         if (!lastOverlayError.isNullOrBlank()) {
-                            Text(
-                                text = lastOverlayError.orEmpty(),
-                                color = NeonOrange,
-                                fontSize = 11.sp,
+                            GameBoostErrorBanner(
+                                title = "Sidebar Error",
+                                message = lastOverlayError.orEmpty(),
+                                isWarning = true,
+                                actionLabel = "Permissions",
+                                onActionClick = onOpenPermissionCenter,
+                                secondaryActionLabel = "Dismiss",
+                                onSecondaryActionClick = { GamingOverlayService.clearLastOverlayError() },
                                 modifier = Modifier.testTag("dashboard_overlay_error_text")
                             )
                         }
                     }
                 }
 
-                // 8. PERFORMANCE ADVISOR RECOMMENDATIONS
+                // 7. PERFORMANCE ADVISOR RECOMMENDATIONS
                 if (activeRecommendations.isNotEmpty() || bottleneckAnalysis != null) {
                     item {
                         SectionLabel(
-                            text = "Performance Advisor",
-                            accentColor = NeonPurple,
+                            text = "Advisor",
+                            accentColor = ZeroXAccent,
                             trailingAction = {
-                                TextButton(onClick = onOpenChecklistClick, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                    Text("Diagnostics", color = NeonCyan, fontSize = 11.sp)
+                                TextButton(
+                                    onClick = onOpenChecklistClick,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text("Diagnostics", color = ZeroXAccentSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         )
                     }
 
                     item {
-                        GameBoostSurfaceCard(containerColor = DarkSurfaceElevated) {
+                        GameBoostSurfaceCard(
+                            containerColor = DarkSurfaceElevated,
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
                             if (bottleneckAnalysis != null) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -770,16 +744,11 @@ fun DashboardScreen(
                                 ) {
                                     Icon(Icons.Default.Analytics, contentDescription = null, tint = Color(bottleneckAnalysis.primaryBottleneck.badgeColorHex), modifier = Modifier.size(18.dp))
                                     Text(
-                                        text = "Limiter: ${bottleneckAnalysis.primaryBottleneck.title}",
+                                        text = bottleneckAnalysis.primaryBottleneck.title,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = TextPrimary
                                     )
                                 }
-                                Text(
-                                    text = bottleneckAnalysis.technicalCause,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
-                                )
                             }
 
                             activeRecommendations.take(3).forEach { rec ->
@@ -791,12 +760,11 @@ fun DashboardScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(rec.title, color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(rec.measuredFact, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp)
-                                        Text("Action: ${rec.suggestedAction}", color = NeonGreen, fontSize = 10.5.sp, lineHeight = 14.sp)
+                                        Text(rec.suggestedAction, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                     IconButton(
                                         onClick = { onDismissRecommendation(rec.id) },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = "Dismiss tip", tint = TextMuted, modifier = Modifier.size(16.dp))
                                     }
@@ -809,9 +777,12 @@ fun DashboardScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("No active bottlenecks flagged.", color = NeonGreen, fontSize = 12.sp)
-                                    TextButton(onClick = onResetDismissedRules) {
-                                        Text("Reset Tips", color = NeonCyan, fontSize = 11.sp)
+                                    Text("All clear", color = NeonGreen, fontSize = 12.sp)
+                                    TextButton(
+                                        onClick = onResetDismissedRules,
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Reset", color = ZeroXAccentSoft, fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -825,7 +796,7 @@ fun DashboardScreen(
                     visibilityContext = homeBannerVisibility,
                     adManager = adManager,
                     testTagName = "dashboard_ad_banner_slot",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
                 )
             }
         }
@@ -836,7 +807,7 @@ fun DashboardScreen(
         is SessionLaunchPrompt.MissingOverlayPermission -> {
             AlertDialog(
                 onDismissRequest = onDismissSessionPrompt,
-                containerColor = DarkSurface,
+                containerColor = DarkSurfaceElevated,
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.testTag("session_missing_overlay_dialog"),
                 title = {
@@ -863,7 +834,7 @@ fun DashboardScreen(
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Open Permission Center", color = NeonCyan, fontWeight = FontWeight.SemiBold)
+                            Text("Open Permission Center", color = ZeroXAccentSoft, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 },
@@ -872,12 +843,12 @@ fun DashboardScreen(
                         onClick = {
                             PermissionManager.openPermissionSettings(context, AppPermissionType.OVERLAY)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("session_prompt_grant_overlay")
                     ) {
-                        Text("Open Overlay Settings", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Open Overlay Settings", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -903,7 +874,7 @@ fun DashboardScreen(
         is SessionLaunchPrompt.GameNotInstalled -> {
             AlertDialog(
                 onDismissRequest = onDismissSessionPrompt,
-                containerColor = DarkSurface,
+                containerColor = DarkSurfaceElevated,
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.testTag("session_game_not_installed_dialog"),
                 title = {
@@ -934,12 +905,12 @@ fun DashboardScreen(
                                 true
                             )
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("session_prompt_start_global")
                     ) {
-                        Text("Start Global Session", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("Start Global Session", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -955,7 +926,7 @@ fun DashboardScreen(
         is SessionLaunchPrompt.OverlayStartFailed -> {
             AlertDialog(
                 onDismissRequest = onDismissSessionPrompt,
-                containerColor = DarkSurface,
+                containerColor = DarkSurfaceElevated,
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.testTag("session_overlay_failed_dialog"),
                 title = {
@@ -977,64 +948,14 @@ fun DashboardScreen(
                 confirmButton = {
                     Button(
                         onClick = onDismissSessionPrompt,
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("OK", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text("OK", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             )
         }
         null -> Unit
-    }
-}
-
-@Composable
-private fun DashboardToolShortcutTile(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .width(104.dp)
-            .heightIn(min = 86.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = DarkSurface,
-        border = BorderStroke(1.dp, DarkSurfaceBorder)
-    ) {
-        Column(
-            modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        listOf(tint.copy(alpha = 0.08f), Color.Transparent)
-                    )
-                )
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = tint.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, tint.copy(alpha = 0.32f)),
-                modifier = Modifier.size(38.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp))
-                }
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = TextPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }

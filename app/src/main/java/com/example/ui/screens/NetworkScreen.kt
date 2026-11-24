@@ -233,16 +233,24 @@ fun NetworkScreen(
                         NetworkMetricBox(
                             modifier = Modifier.weight(1f),
                             title = "HTTP Download Probe",
-                            value = "${stats.downloadSpeedMbps} Mbps",
-                            sub = "Measured transfer rate",
-                            tint = NeonGreen
+                            value = if (stats.isDownloadMeasured && stats.downloadSpeedMbps > 0f) {
+                                "${stats.downloadSpeedMbps} Mbps"
+                            } else {
+                                "Not Tested"
+                            },
+                            sub = if (stats.isDownloadMeasured) {
+                                "Measured HTTP payload"
+                            } else {
+                                stats.linkDownstreamEstMbps?.let { "OS link cap est: ~${it.toInt()} Mbps" } ?: "Tap below to probe"
+                            },
+                            tint = if (stats.isDownloadMeasured) NeonGreen else TextSecondary
                         )
                         NetworkMetricBox(
                             modifier = Modifier.weight(1f),
-                            title = "Link Upstream Est.",
-                            value = "${stats.uploadSpeedMbps} Mbps",
-                            sub = "Android NetworkCap",
-                            tint = NeonCyan
+                            title = "HTTP Upload Probe",
+                            value = "Not Measured",
+                            sub = stats.linkUpstreamEstMbps?.let { "OS link cap est: ~${it.toInt()} Mbps" } ?: "No upload probe server",
+                            tint = TextSecondary
                         )
                     }
 

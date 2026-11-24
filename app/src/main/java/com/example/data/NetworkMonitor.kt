@@ -27,7 +27,11 @@ data class NetworkStats(
     val stabilityRating: String = "Not Tested",
     val downloadSpeedMbps: Float = 0f,
     val uploadSpeedMbps: Float = 0f,
-    val throughputNote: String = "Run throughput probe to measure live HTTP payload rate",
+    val isDownloadMeasured: Boolean = false,
+    val isUploadMeasured: Boolean = false,
+    val linkDownstreamEstMbps: Float? = null,
+    val linkUpstreamEstMbps: Float? = null,
+    val throughputNote: String = "Run HTTP download probe to measure payload transfer rate (no upload probe server)",
     val testTargetNote: String = "Measures gateway/resolver TCP handshake latency (8.8.8.8:53 & 1.1.1.1:53), not specific game-match servers."
 )
 
@@ -79,11 +83,16 @@ object NetworkMonitor {
             else -> "Standard"
         }
 
+        val linkDownEst = caps.linkDownstreamBandwidthKbps.takeIf { it > 0 }?.let { it / 1000f }
+        val linkUpEst = caps.linkUpstreamBandwidthKbps.takeIf { it > 0 }?.let { it / 1000f }
+
         return NetworkStats(
             isConnected = isConnected,
             connectionType = type,
             signalQuality = signal,
-            stabilityRating = if (isConnected) "Idle" else "Offline"
+            stabilityRating = if (isConnected) "Idle" else "Offline",
+            linkDownstreamEstMbps = linkDownEst,
+            linkUpstreamEstMbps = linkUpEst
         )
     }
 
@@ -185,8 +194,9 @@ object NetworkMonitor {
     }
 
     /**
-     * Real HTTP throughput measurement using small public test payloads (no Random fabrication).
-     * Upload rate is reported honestly as Android link-reported or N/A when no echo server is available.
+     * Real HTTP download throughput measurement using a compact public test payload.
+     * Upload throughput is never fabricated from ConnectivityManager's theoretical
+     * linkUpstreamBandwidthKbps; OS link capacity estimates are returned separately.
      */
     suspend fun runSpeedTest(
         context: Context? = null,
@@ -194,12 +204,17 @@ object NetworkMonitor {
         isActive: () -> Boolean
     ): SpeedTestResult = withContext(Dispatchers.IO) {
         if (!isActive()) {
-            return@withContext SpeedTestResult(0f, 0f, isCancelled = true, note = "Cancelled")
+            return@withContext SpeedTestResult(
+                downloadMbps = 0f,
+                uploadMbps = 0f,
+                isCancelled = true,
+                note = "Cancelled"
+            )
         }
 
         var measuredDownMbps = 0f
-        var measuredUpMbps = 0f
-        var note = "Measured live HTTP payload fetch."
+        var isDownloadMeasured = false
+        var note = "HTTP download probe completed."
 
         onProgress(0.15f)
         try {
@@ -228,37 +243,48 @@ object NetworkMonitor {
             if (isActive() && totalBytes > 0 && elapsedSec > 0.0) {
                 val bitsPerSec = (totalBytes * 8.0) / elapsedSec
                 measuredDownMbps = (bitsPerSec / 1_000_000.0).toFloat()
+                isDownloadMeasured = measuredDownMbps > 0f
             }
         } catch (_: Exception) {
-            note = "Live HTTP probe unavailable (offline or blocked); fell back to link capability estimate if available."
+            measuredDownMbps = 0f
+            isDownloadMeasured = false
+            note = "HTTP download probe unavailable (offline or blocked)."
         }
 
         onProgress(0.9f)
-        // Check Android ConnectivityManager reported upstream/downstream link capacity honestly if available
+        // Read ConnectivityManager theoretical link capacity strictly as separate metadata,
+        // NEVER substituting it for measured upload/download transfer speeds.
+        var linkDownEst: Float? = null
+        var linkUpEst: Float? = null
         if (context != null && isActive()) {
             try {
                 val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-                val upKbps = caps?.linkUpstreamBandwidthKbps ?: 0
-                if (upKbps > 0) {
-                    measuredUpMbps = upKbps / 1000f
-                    note = "Download measured via HTTP probe; Upstream reflects OS NetworkCapabilities link estimate."
-                }
-                if (measuredDownMbps <= 0f) {
-                    val downKbps = caps?.linkDownstreamBandwidthKbps ?: 0
-                    if (downKbps > 0) {
-                        measuredDownMbps = downKbps / 1000f
-                    }
-                }
+                linkUpEst = caps?.linkUpstreamBandwidthKbps?.takeIf { it > 0 }?.let { it / 1000f }
+                linkDownEst = caps?.linkDownstreamBandwidthKbps?.takeIf { it > 0 }?.let { it / 1000f }
             } catch (_: Exception) {}
+        }
+
+        val finalNote = when {
+            isDownloadMeasured && linkUpEst != null ->
+                "Download measured via HTTP payload. Upload not measured (no upload probe server); OS upstream link cap est: ~${linkUpEst.toInt()} Mbps."
+            isDownloadMeasured ->
+                "Download measured via live HTTP payload fetch. Upload throughput is not measured."
+            linkDownEst != null || linkUpEst != null ->
+                "HTTP download probe failed or offline. OS link capacity estimates are not measured speeds."
+            else -> note
         }
 
         onProgress(1.0f)
         SpeedTestResult(
             downloadMbps = String.format(java.util.Locale.US, "%.1f", measuredDownMbps).toFloat(),
-            uploadMbps = String.format(java.util.Locale.US, "%.1f", measuredUpMbps).toFloat(),
+            uploadMbps = 0f,
             isCancelled = !isActive(),
-            note = note
+            note = finalNote,
+            isDownloadMeasured = isDownloadMeasured,
+            isUploadMeasured = false,
+            linkDownstreamEstMbps = linkDownEst,
+            linkUpstreamEstMbps = linkUpEst
         )
     }
 
@@ -294,5 +320,9 @@ data class SpeedTestResult(
     val downloadMbps: Float,
     val uploadMbps: Float,
     val isCancelled: Boolean,
-    val note: String = ""
+    val note: String = "",
+    val isDownloadMeasured: Boolean = false,
+    val isUploadMeasured: Boolean = false,
+    val linkDownstreamEstMbps: Float? = null,
+    val linkUpstreamEstMbps: Float? = null
 )

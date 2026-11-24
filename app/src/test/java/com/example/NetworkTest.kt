@@ -39,4 +39,17 @@ class NetworkTest {
         assertNotNull(burst.rating)
         assertTrue(burst.successRate >= 0f)
     }
+
+    @Test
+    fun testSpeedTestDoesNotReportLinkBandwidthAsMeasuredUploadOrDownload() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val result = NetworkMonitor.runSpeedTest(
+            context = context,
+            onProgress = {},
+            isActive = { true }
+        )
+
+        assertFalse("Upload must not report as measured without an upload probe server", result.isUploadMeasured)
+        assertEquals("Upload Mbps must stay 0f instead of copying linkUpstreamBandwidthKbps", 0.0f, result.uploadMbps, 0.01f)
+    }
 }
