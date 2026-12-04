@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.yield
 import kotlin.coroutines.coroutineContext
 import kotlin.math.sqrt
 
@@ -205,47 +206,63 @@ object BenchmarkLabEngine {
             )
         }
 
-        var totalBytesAllocated = 0L
+        var totalBytesProcessed = 0L
         var bandwidthScore = 0.0
         var allocationSuccessful = true
 
         try {
-            onProgress(0.2f)
-            delay(200L)
-            // Controlled safe buffer allocation (e.g. 16MB int array = 64MB memory block)
-            val bufferSize = 4 * 1024 * 1024 // 4 million ints = 16 MB
-            val testArray = IntArray(bufferSize)
-            totalBytesAllocated += bufferSize * 4L
+            onProgress(0.15f)
+            val runtime = Runtime.getRuntime()
+            val usedHeap = runtime.totalMemory() - runtime.freeMemory()
+            val availHeap = (runtime.maxMemory() - usedHeap).coerceAtLeast(1024L * 1024L)
+            // Keep peak allocation small (at most 1 MB or 10% of available heap, whichever is smaller)
+            val maxBudgetBytes = (availHeap / 10L).coerceIn(256L * 1024L, 1024L * 1024L)
+            val chunkInts = (maxBudgetBytes / 4L).toInt().coerceAtLeast(64 * 1024)
+            var chunkBuffer: IntArray? = IntArray(chunkInts)
+            val passes = 8
+            val progressSpan = 0.75f
 
-            onProgress(0.5f)
-            val writeStart = System.nanoTime()
-            for (i in 0 until bufferSize step 64) {
-                testArray[i] = i
+            val startNs = System.nanoTime()
+            var checksum = 0L
+            for (pass in 0 until passes) {
+                val arr = chunkBuffer ?: break
+                val seed = pass * 31
+                for (i in 0 until chunkInts) {
+                    arr[i] = i xor seed
+                }
+                for (i in 0 until chunkInts) {
+                    checksum += arr[i]
+                }
+                totalBytesProcessed += chunkInts.toLong() * 4L * 2L // full write pass + full read pass
+                onProgress(0.15f + progressSpan * ((pass + 1).toFloat() / passes.toFloat()))
+                if (pass % 2 == 1) {
+                    val sample = DeviceMonitor.getDeviceStats(context)
+                    if (sample.batteryTemperatureC > peakTemp) {
+                        peakTemp = sample.batteryTemperatureC
+                    }
+                    thermalStatus = sample.powerManagerThermalStatus
+                    onTelemetryUpdate(sample.batteryTemperatureC, thermalStatus)
+                    val (unsafeMid, _) = checkThermalSafety(context)
+                    if (unsafeMid) break
+                }
+                yield()
             }
-            val writeTime = System.nanoTime() - writeStart
-
-            onProgress(0.8f)
-            val readStart = System.nanoTime()
-            var sum = 0L
-            for (i in 0 until bufferSize step 64) {
-                sum += testArray[i]
+            val elapsedNs = (System.nanoTime() - startNs).coerceAtLeast(1L)
+            // Prevent dead-code elimination of checksum without forcing GC
+            if (checksum == Long.MIN_VALUE) {
+                totalBytesProcessed += 0L
             }
-            val readTime = System.nanoTime() - readStart
-            
-            val totalTimeSec = (writeTime + readTime).toDouble() / 1_000_000_000.0
-            bandwidthScore = (totalBytesAllocated.toDouble() / (1024.0 * 1024.0)) / (if (totalTimeSec > 0.0) totalTimeSec else 0.001)
 
-            // Safe immediate cleanup & release references
-            @Suppress("UNUSED_VALUE")
-            var ref: IntArray? = testArray
-            ref = null
-            System.gc()
+            val totalTimeSec = elapsedNs.toDouble() / 1_000_000_000.0
+            bandwidthScore = (totalBytesProcessed.toDouble() / (1024.0 * 1024.0)) /
+                (if (totalTimeSec > 0.0) totalTimeSec else 0.001)
 
+            // Drop reference cleanly and let ART/JVM reclaim naturally without System.gc()
+            chunkBuffer = null
             onProgress(1.0f)
-        } catch (e: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             allocationSuccessful = false
-            System.gc()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             allocationSuccessful = false
         }
 

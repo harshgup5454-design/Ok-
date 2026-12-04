@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -73,24 +75,23 @@ fun DeviceControlScreen(
         ) {
             item {
                 GameBoostScreenHeader(
-                    title = "DEVICE CONTROL ENGINE",
-                    subtitle = "Authorized Android System Settings & OEM Integration",
+                    title = "Device Control",
                     icon = Icons.Default.Tune,
-                    iconTint = NeonCyan,
+                    iconTint = ZeroXAccentBright,
                     onBackClick = onBackClick,
                     backButtonTestTag = "device_control_back_button",
                     trailingContent = {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorder),
+                            color = SurfaceTitaniumElevated,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { onRefreshCapabilities(context) }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh Capabilities", tint = NeonCyan, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Refresh, contentDescription = "Refresh Capabilities", tint = TextPrimary, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -114,8 +115,8 @@ fun DeviceControlScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionLabel(
-                        text = "Safe Optimization Profiles",
-                        accentColor = NeonCyan,
+                        text = "Profiles",
+                        accentColor = ZeroXAccentBright,
                         trailingAction = if (savedSystemState != null) {
                             {
                                 OutlinedButton(
@@ -124,18 +125,18 @@ fun DeviceControlScreen(
                                     border = BorderStroke(1.dp, NeonOrange.copy(alpha = 0.5f)),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonOrange),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.heightIn(min = 38.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Restore Originals", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    Text("Restore", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         } else null
                     )
 
                     Text(
-                        text = "Profiles control ONLY settings ZeroX Boost is authorized to change. Baseline system values are saved prior to changes.",
+                        text = "Auto-saves baseline before applying.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -241,10 +242,10 @@ fun DeviceControlScreen(
         val profile = DeviceControlEngine.getProfileDefinition(profileType)
         AlertDialog(
             onDismissRequest = { selectedProfileForDialog = null },
-            containerColor = DarkSurfaceElevated,
+            containerColor = SurfaceTitaniumElevated,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Security, contentDescription = null, tint = NeonCyan)
+                    Icon(Icons.Default.Security, contentDescription = null, tint = ZeroXAccentBright)
                     Text("Apply ${profile.displayName}?", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
             },
@@ -256,7 +257,7 @@ fun DeviceControlScreen(
                         color = TextSecondary
                     )
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
                     Text("Settings to be changed:", style = MaterialTheme.typography.labelMedium, color = NeonGreen)
                     profile.appliedAuthorizedSettings.forEach { item ->
@@ -289,13 +290,17 @@ fun DeviceControlScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Confirm & Apply", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Confirm & Apply", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedProfileForDialog = null }) {
+                TextButton(
+                    onClick = { selectedProfileForDialog = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel", color = TextSecondary)
                 }
             }
@@ -309,8 +314,11 @@ fun DeviceCapabilitiesHeaderCard(
     onLaunchOem: () -> Unit
 ) {
     GameBoostHeroCard(
-        accentStart = NeonPurple,
-        accentEnd = NeonCyan,
+        accentStart = ZeroXAccentBright,
+        accentEnd = MetallicSilver,
+        backgroundResId = R.drawable.img_esports_pro_vip,
+        rightAlignedArtwork = true,
+        artworkAspectRatio = 16f / 9f,
         contentPadding = PaddingValues(16.dp)
     ) {
         Row(
@@ -328,45 +336,58 @@ fun DeviceCapabilitiesHeaderCard(
                 Text(
                     text = "Android ${capabilities.androidVersion} (API ${capabilities.sdkInt})",
                     style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan
+                    color = ZeroXAccentSoft
                 )
             }
 
             StatusPillBadge(text = "${capabilities.currentRefreshRateHz.toInt()} Hz Current", color = NeonGreen, showDot = false)
         }
 
-        HorizontalDivider(color = DarkSurfaceBorder)
+        HorizontalDivider(color = SurfaceTitaniumBorder)
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CapChip(
-                modifier = Modifier.weight(1f),
-                label = "Supported Rates",
-                value = capabilities.supportedRefreshRates.joinToString("/") { "${it.toInt()}Hz" },
-                tint = NeonCyan
-            )
-            CapChip(
-                modifier = Modifier.weight(1f),
-                label = "Battery Saver",
-                value = if (capabilities.isBatterySaverOn) "ACTIVE" else "OFF",
-                tint = if (capabilities.isBatterySaverOn) NeonOrange else NeonGreen
-            )
-            CapChip(
-                modifier = Modifier.weight(1f),
-                label = "OS Thermal",
-                value = capabilities.thermalStatusDesc.take(10),
-                tint = if (capabilities.thermalStatusCode >= 2) NeonRed else NeonGreen
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CapChip(
+                    modifier = Modifier.weight(1f),
+                    label = "Supported Rates",
+                    value = capabilities.supportedRefreshRates.joinToString("/") { "${it.toInt()}Hz" },
+                    tint = MetallicSilver
+                )
+                CapChip(
+                    modifier = Modifier.weight(1f),
+                    label = "Battery Saver",
+                    value = if (capabilities.isBatterySaverOn) "ACTIVE" else "OFF",
+                    tint = if (capabilities.isBatterySaverOn) NeonOrange else NeonGreen
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CapChip(
+                    modifier = Modifier.weight(1f),
+                    label = "OS Thermal",
+                    value = capabilities.thermalStatusDesc.take(10),
+                    tint = if (capabilities.thermalStatusCode >= 2) NeonRed else NeonGreen
+                )
+                CapChip(
+                    modifier = Modifier.weight(1f),
+                    label = "Sustained Perf",
+                    value = if (capabilities.isSustainedPerformanceSupported) "SUPPORTED" else "STANDARD",
+                    tint = if (capabilities.isSustainedPerformanceSupported) ZeroXAccentBright else TextSecondary
+                )
+            }
         }
 
         val oem = capabilities.oemGamingSpace
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            color = DarkSurfaceElevated,
-            border = BorderStroke(1.dp, DarkSurfaceBorder)
+            color = SurfaceTitaniumElevated,
+            border = BorderStroke(1.dp, SurfaceTitaniumBorder)
         ) {
             Row(
                 modifier = Modifier.padding(12.dp),
@@ -379,19 +400,19 @@ fun DeviceCapabilitiesHeaderCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = if (oem?.isAvailable == true) Icons.Default.Launch else Icons.Default.CheckCircle,
+                        imageVector = if (oem?.isAvailable == true) Icons.AutoMirrored.Filled.Launch else Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = if (oem?.isAvailable == true) NeonCyan else TextMuted,
+                        tint = if (oem?.isAvailable == true) ZeroXAccentSoft else TextMuted,
                         modifier = Modifier.size(20.dp)
                     )
                     Column {
                         Text(
-                            text = if (oem?.isAvailable == true) "OEM Gaming Hub: ${oem.name}" else "Native Android Gaming Engine Active",
+                            text = if (oem?.isAvailable == true) "OEM Hub: ${oem.name}" else "Native Android Mode",
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
                         Text(
-                            text = if (oem?.isAvailable == true) "Official manufacturer gaming interface detected" else "Standard Android system APIs in use",
+                            text = if (oem?.isAvailable == true) "Manufacturer gaming hub detected" else "Standard system APIs",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
@@ -402,11 +423,11 @@ fun DeviceCapabilitiesHeaderCard(
                     Button(
                         onClick = onLaunchOem,
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                        colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 40.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Open OEM Hub", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Open OEM Hub", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
             }
@@ -424,8 +445,8 @@ fun CapChip(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = DarkSurfaceElevated,
-        border = BorderStroke(1.dp, DarkSurfaceBorder)
+        color = SurfaceTitaniumElevated,
+        border = BorderStroke(1.dp, SurfaceTitaniumBorder)
     ) {
         Column(
             modifier = Modifier.padding(8.dp),
@@ -446,8 +467,8 @@ fun OptimizationProfileCard(
     onApplyClick: () -> Unit
 ) {
     GameBoostSurfaceCard(
-        containerColor = if (isApplied) DarkSurfaceElevated else DarkSurface,
-        borderColor = if (isApplied) NeonCyan else DarkSurfaceBorder,
+        containerColor = if (isApplied) SurfaceTitaniumElevated else SurfaceTitanium,
+        borderColor = if (isApplied) ZeroXAccentBright else SurfaceTitaniumBorder,
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(
@@ -468,7 +489,7 @@ fun OptimizationProfileCard(
                     },
                     contentDescription = null,
                     tint = when (profile.type) {
-                        ProfileType.BALANCED -> NeonCyan
+                        ProfileType.BALANCED -> MetallicSilver
                         ProfileType.SMOOTHNESS_FOCUS -> NeonGreen
                         ProfileType.BATTERY_FRIENDLY -> NeonOrange
                     },
@@ -479,7 +500,7 @@ fun OptimizationProfileCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(text = profile.displayName, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         if (isApplied) {
-                            StatusPillBadge(text = "ACTIVE", color = NeonCyan, showDot = false)
+                            StatusPillBadge(text = "ACTIVE", color = ZeroXAccentBright, showDot = false)
                         }
                     }
                     Text(text = profile.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 2)
@@ -491,20 +512,20 @@ fun OptimizationProfileCard(
                     onClick = onApplyClick,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isApplied) NeonCyan.copy(alpha = 0.2f) else NeonCyan
+                        containerColor = if (isApplied) ZeroXAccent.copy(alpha = 0.2f) else ZeroXAccent
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(
                         text = if (isApplied) "Re-apply" else "Apply",
-                        color = if (isApplied) NeonCyan else Color.Black,
+                        color = if (isApplied) ZeroXAccentSoft else Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
                 }
 
-                IconButton(onClick = onToggleExpand, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onToggleExpand, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = "Toggle Details",
@@ -519,7 +540,7 @@ fun OptimizationProfileCard(
                 modifier = Modifier.padding(top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HorizontalDivider(color = DarkSurfaceBorder)
+                HorizontalDivider(color = SurfaceTitaniumBorder)
 
                 Text("Applied Authorized Settings", style = MaterialTheme.typography.labelMedium, color = NeonGreen)
                 profile.appliedAuthorizedSettings.forEach { setting ->
@@ -552,42 +573,53 @@ fun AuthorizedControlsPanelCard(
     onGrantWriteSettings: () -> Unit,
     onGrantDndAccess: () -> Unit
 ) {
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Build, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
-                Text("AUTHORIZED SYSTEM CONTROLS", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                Icon(Icons.Default.Build, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(18.dp))
+                Text("System Controls", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             }
-            StatusPillBadge(text = "Official APIs", color = NeonGreen, showDot = false)
+            StatusPillBadge(text = "Standard API", color = NeonGreen, showDot = false)
         }
-
-        Text(
-            text = "Directly modify authorized device system preferences. No WRITE_SECURE_SETTINGS, ADB, Shizuku, or hidden APIs are used.",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
-        )
 
         if (!capabilities.canWriteSettings) {
             PermissionRequestBanner(
-                title = "Modify System Settings Permission Required",
-                description = "Required to control Screen Brightness Mode, Screen Timeout, and Auto-Rotate lock.",
+                title = "Modify System Settings",
+                description = "For brightness, timeout & rotation lock.",
                 onClickGrant = onGrantWriteSettings
             )
         }
 
         if (!capabilities.canAccessDnd) {
             PermissionRequestBanner(
-                title = "Do Not Disturb Access Required",
-                description = "Required to moderate incoming notification popups while playing matches.",
+                title = "Do Not Disturb Access",
+                description = "Silence alerts during gaming.",
                 onClickGrant = onGrantDndAccess
             )
         }
 
-        HorizontalDivider(color = DarkSurfaceBorder)
+        if (!capabilities.isIgnoringBatteryOptimizations) {
+            val batteryContext = LocalContext.current
+            PermissionRequestBanner(
+                title = "Unrestricted Battery (Optional)",
+                description = "Keeps telemetry active under Doze.",
+                onClickGrant = {
+                    if (!PermissionManager.openPermissionSettings(batteryContext, AppPermissionType.BATTERY_OPTIMIZATION)) {
+                        Toast.makeText(
+                            batteryContext,
+                            "Open Settings > Apps > ZeroX Boost > Battery > Unrestricted",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            )
+        }
+
+        HorizontalDivider(color = SurfaceTitaniumBorder)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -596,13 +628,13 @@ fun AuthorizedControlsPanelCard(
         ) {
             Column {
                 Text("Auto-Rotate Lock", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                Text("Prevent accidental orientation switching", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text("Lock current screen orientation", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
             Switch(
                 checked = controlState.autoRotate == 1,
                 onCheckedChange = { isChecked -> onUpdateAutoRotate(if (isChecked) 1 else 0) },
                 enabled = capabilities.canWriteSettings,
-                colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = NeonCyan)
+                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ZeroXAccent)
             )
         }
 
@@ -616,8 +648,8 @@ fun AuthorizedControlsPanelCard(
                         enabled = capabilities.canWriteSettings,
                         label = { Text(label, fontSize = 10.5.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = NeonCyan.copy(alpha = 0.2f),
-                            selectedLabelColor = NeonCyan
+                            selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f),
+                            selectedLabelColor = ZeroXAccentSoft
                         ),
                         modifier = Modifier.weight(1f)
                     )
@@ -635,7 +667,7 @@ fun AuthorizedControlsPanelCard(
                 Text(
                     text = if (controlState.brightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) "Auto-Brightness" else "${(controlState.brightnessLevel * 100) / 255}% Manual",
                     style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                    color = NeonCyan
+                    color = ZeroXAccentSoft
                 )
             }
 
@@ -662,13 +694,13 @@ fun AuthorizedControlsPanelCard(
                     onValueChange = { newLevel -> onUpdateBrightness(Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL, newLevel.toInt()) },
                     valueRange = 10f..255f,
                     enabled = capabilities.canWriteSettings,
-                    colors = SliderDefaults.colors(thumbColor = NeonCyan, activeTrackColor = NeonCyan)
+                    colors = SliderDefaults.colors(thumbColor = ZeroXAccentBright, activeTrackColor = ZeroXAccent)
                 )
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Do Not Disturb Notification Filter", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Text("DND Filter", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     NotificationManager.INTERRUPTION_FILTER_ALL to "All",
@@ -719,7 +751,7 @@ fun PermissionRequestBanner(
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = NeonOrange),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.heightIn(min = 40.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Grant", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
             }
@@ -732,26 +764,27 @@ fun DisplayPowerAdvisorCard(
     capabilities: DeviceCapabilities,
     onOpenBatterySaverSettings: () -> Unit
 ) {
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Speed, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
-            Text("DISPLAY & POWER ADVISOR", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-        }
+    var showHzNotes by remember { mutableStateOf(false) }
 
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = DarkSurfaceElevated,
-            border = BorderStroke(1.dp, DarkSurfaceBorder)
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Display Refresh Rate (Hz) vs In-Game Render FPS", style = MaterialTheme.typography.labelLarge, color = NeonCyan)
-                Text(
-                    text = "• Display Refresh Rate (Hz): Hardware screen scanning frequency (${capabilities.currentRefreshRateHz.toInt()} Hz).\n" +
-                        "• Game Render FPS: Frame rate produced per second by the game engine.\n" +
-                        "• A high-Hz display does NOT force a 30 FPS game to render at 120 FPS.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Speed, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(18.dp))
+                Text("Display & Power", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            }
+            OutlinedButton(
+                onClick = onOpenBatterySaverSettings,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ZeroXAccentSoft),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Power Settings", style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -760,26 +793,32 @@ fun DisplayPowerAdvisorCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("System Battery Saver Status", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                Text(
-                    text = if (capabilities.isBatterySaverOn) "Battery Saver ACTIVE (Limits CPU & caps display Hz)" else "Battery Saver OFF (Full performance available)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (capabilities.isBatterySaverOn) NeonOrange else NeonGreen
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            OutlinedButton(
-                onClick = onOpenBatterySaverSettings,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, DarkSurfaceBorderBright),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.heightIn(min = 44.dp)
+            Text(
+                text = if (capabilities.isBatterySaverOn) "Battery Saver ON (Caps CPU & Hz)" else "Battery Saver OFF · ${capabilities.currentRefreshRateHz.toInt()} Hz",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (capabilities.isBatterySaverOn) NeonOrange else NeonGreen,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = { showHzNotes = !showHzNotes },
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Power Settings", style = MaterialTheme.typography.labelSmall)
+                Text(if (showHzNotes) "Hide Info" else "Hz vs FPS", fontSize = 11.sp, color = ZeroXAccentSoft)
+            }
+        }
+
+        AnimatedVisibility(visible = showHzNotes) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SurfaceTitaniumElevated,
+                border = BorderStroke(1.dp, SurfaceTitaniumBorder)
+            ) {
+                Text(
+                    text = "Display Hz (${capabilities.currentRefreshRateHz.toInt()} Hz) is panel scan rate, while FPS is rendered by the game engine. High Hz will not raise a game's internal FPS cap.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(12.dp)
+                )
             }
         }
     }
@@ -789,66 +828,85 @@ fun DisplayPowerAdvisorCard(
 fun DeveloperOptionsAssistantCard(
     onOpenDeveloperOptions: () -> Unit
 ) {
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+    var expanded by remember { mutableStateOf(false) }
+
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable { expanded = !expanded },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Code, contentDescription = null, tint = NeonPurpleBright, modifier = Modifier.size(18.dp))
-                Text("DEVELOPER OPTIONS ASSISTANT", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.Code, contentDescription = null, tint = MetallicSilver, modifier = Modifier.size(18.dp))
+                Column {
+                    Text("Developer Options", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                    Text("Manual tuning guide", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
             }
 
-            Button(
-                onClick = onOpenDeveloperOptions,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = NeonPurple),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.heightIn(min = 44.dp)
-            ) {
-                Text("Open Dev Options", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(
+                    onClick = onOpenDeveloperOptions,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Open", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = "Toggle guide",
+                        tint = TextSecondary
+                    )
+                }
             }
         }
 
-        Text(
-            text = "Technical guidance for user-configurable Developer Options. ZeroX Boost never changes protected developer flags automatically.",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
-        )
+        AnimatedVisibility(visible = expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalDivider(color = SurfaceTitaniumBorder)
 
-        HorizontalDivider(color = DarkSurfaceBorder)
-
-        DevOptionGuideItem(
-            title = "Window, Transition & Animator Scale (Set to 0.5x)",
-            explanation = "Speeds up system window transitions and menu popups. Note: Does not increase in-game render FPS.",
-            isRecommended = true
-        )
-
-        DevOptionGuideItem(
-            title = "Default USB Configuration (Set to Charging Only)",
-            explanation = "Prevents unexpected MTP file-transfer dialog popups when plugging in charging cables during matches.",
-            isRecommended = true
-        )
-
-        DevOptionGuideItem(
-            title = "Disable Hardware Overlays",
-            explanation = "Forces Android WindowManager to compose windows using GPU. Helpful if screen recorder overlay flickers.",
-            isRecommended = false
-        )
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = NeonRed.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.35f))
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Settings NOT Recommended For General Gaming", style = MaterialTheme.typography.labelLarge, color = NeonRed)
-                Text(
-                    "• Force 4x MSAA: Causes severe GPU power draw & thermal throttling on mobile devices.\n• Background Process Limit: Can crash background services or chat apps.\n• Disabling Security / ADB Protection: Exposes device to malware risks.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
+                DevOptionGuideItem(
+                    title = "Window & Animator Scale (0.5x)",
+                    explanation = "Snappier system UI transitions (does not boost game FPS).",
+                    isRecommended = true
                 )
+
+                DevOptionGuideItem(
+                    title = "Default USB: Charging Only",
+                    explanation = "Prevents file-transfer popups when charging in-game.",
+                    isRecommended = true
+                )
+
+                DevOptionGuideItem(
+                    title = "Disable HW Overlays",
+                    explanation = "Helpful only if screen-recorder overlays flicker.",
+                    isRecommended = false
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = NeonRed.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.35f))
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Avoid These Settings", style = MaterialTheme.typography.labelLarge, color = NeonRed)
+                        Text(
+                            "• Force 4x MSAA: Heavy GPU heat & battery drain.\n• Background Process Limit: Breaks background services.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
             }
         }
     }
@@ -885,24 +943,24 @@ fun RestoreTransparencyCard(
     currentState: SystemControlState,
     onRestoreOriginals: () -> Unit
 ) {
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Security, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
-            Text("RESTORE & SYSTEM TRANSPARENCY", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Icon(Icons.Default.Security, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(18.dp))
+            Text("System Baseline", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
         }
 
         if (savedState != null) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = DarkSurfaceElevated,
-                border = BorderStroke(1.dp, DarkSurfaceBorder)
+                color = SurfaceTitaniumElevated,
+                border = BorderStroke(1.dp, SurfaceTitaniumBorder)
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Recorded System Baseline (Saved before optimization)", style = MaterialTheme.typography.labelLarge, color = NeonCyan)
-                    SpecRow("Applied Profile", savedState.appliedProfileName)
-                    SpecRow("Original Screen Timeout", "${savedState.originalScreenTimeoutMs / 1000}s")
-                    SpecRow("Original Auto-Rotate", if (savedState.originalAutoRotate == 1) "ON" else "LOCKED")
-                    SpecRow("Original Brightness", "${savedState.originalBrightnessLevel} / 255")
+                    Text("Saved Baseline", style = MaterialTheme.typography.labelLarge, color = ZeroXAccentSoft)
+                    SpecRow("Profile", savedState.appliedProfileName)
+                    SpecRow("Timeout", "${savedState.originalScreenTimeoutMs / 1000}s")
+                    SpecRow("Auto-Rotate", if (savedState.originalAutoRotate == 1) "ON" else "LOCKED")
+                    SpecRow("Brightness", "${savedState.originalBrightnessLevel} / 255")
                 }
             }
 
@@ -916,11 +974,11 @@ fun RestoreTransparencyCard(
             ) {
                 Icon(Icons.Default.Restore, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Restore Original System Settings", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Restore System Baseline", color = Color.Black, fontWeight = FontWeight.Bold)
             }
         } else {
             Text(
-                text = "No active optimization profile applied. System baseline will be recorded automatically when a profile is activated.",
+                text = "No active profile. Baselines are saved automatically when a profile starts.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )

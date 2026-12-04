@@ -82,12 +82,40 @@ class GameSpaceRepository(context: Context) {
         dao.clearBenchmarkLabResults()
     }
 
+    suspend fun getAllAdvisorRecommendations(): List<AdvisorRecommendation> {
+        return dao.getAllAdvisorRecommendations().map { AdvisorRecommendation.fromEntity(it) }
+    }
+
+    suspend fun deduplicateAdvisorRecommendations() {
+        val all = dao.getAllAdvisorRecommendations()
+        if (all.size <= 1) return
+        val grouped = all.groupBy { it.ruleId }
+        for ((ruleId, rows) in grouped) {
+            if (rows.size > 1) {
+                // Keep the row with deterministic id if present, otherwise the most recent timestamp
+                val keeper = rows.firstOrNull { it.id == "rec_$ruleId" } ?: rows.maxByOrNull { it.timestamp }
+                if (keeper != null) {
+                    val anyDismissed = rows.any { it.isDismissed }
+                    if (anyDismissed && !keeper.isDismissed) {
+                        dao.insertAdvisorRecommendation(keeper.copy(isDismissed = true))
+                    }
+                    dao.deleteDuplicateRecommendationsForRule(ruleId, keeper.id)
+                }
+            }
+        }
+    }
+
     suspend fun saveAdvisorRecommendation(rec: AdvisorRecommendation) {
+        dao.deleteDuplicateRecommendationsForRule(rec.ruleId, rec.id)
         dao.insertAdvisorRecommendation(rec.toEntity())
     }
 
     suspend fun dismissAdvisorRecommendationByRuleId(ruleId: String) {
         dao.dismissRecommendationByRuleId(ruleId)
+    }
+
+    suspend fun resetDismissedAdvisorRecommendations() {
+        dao.resetDismissedRecommendations()
     }
 
     suspend fun clearAdvisorRecommendations() {

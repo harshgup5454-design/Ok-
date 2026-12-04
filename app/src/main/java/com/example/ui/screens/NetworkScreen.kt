@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ads.*
 import com.example.data.NetworkHistoryRecord
 import com.example.data.NetworkStats
@@ -53,7 +55,7 @@ fun NetworkScreen(
         isSpeedTesting = isSpeedTesting,
         thermalSeverity = thermalSeverity
     )
-    val shouldShowNetworkBanner = !isPremium && remember(adState, networkVisibility) {
+    val shouldShowNetworkBanner = remember(adState, networkVisibility) {
         adManager.canDisplayAds(networkVisibility)
     }
 
@@ -77,10 +79,9 @@ fun NetworkScreen(
 
             item {
                 GameBoostScreenHeader(
-                    title = "NETWORK INTELLIGENCE",
-                    subtitle = "Gateway ping, RFC 3393 jitter variance & speed diagnostics",
+                    title = "Network",
                     icon = Icons.Default.Wifi,
-                    iconTint = NeonGreen,
+                    iconTint = ZeroXAccentBright,
                     onBackClick = onBackClick,
                     backButtonTestTag = "network_back_button"
                 )
@@ -89,9 +90,12 @@ fun NetworkScreen(
             // Connection Status & Diagnostics Hero Card
             item {
                 GameBoostHeroCard(
-                    accentStart = if (stats.isConnected) NeonCyan else NeonRed,
-                    accentEnd = if (stats.isConnected) NeonGreen else NeonOrange,
-                    contentPadding = PaddingValues(18.dp)
+                    accentStart = if (stats.isConnected) ZeroXAccentBright else NeonRed,
+                    accentEnd = if (stats.isConnected) MetallicSilver else AmberWarning,
+                    backgroundResId = R.drawable.img_network_cyber_banner,
+                    rightAlignedArtwork = true,
+                    artworkAspectRatio = 16f / 9f,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -104,7 +108,7 @@ fun NetworkScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = (if (stats.isConnected) NeonCyan else NeonRed).copy(alpha = 0.14f),
+                                color = (if (stats.isConnected) ZeroXAccentBright else NeonRed).copy(alpha = 0.14f),
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -116,19 +120,19 @@ fun NetworkScreen(
                                             else -> Icons.Default.SignalCellularAlt
                                         },
                                         contentDescription = null,
-                                        tint = if (stats.isConnected) NeonCyan else NeonRed,
+                                        tint = if (stats.isConnected) ZeroXAccentBright else NeonRed,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                             Column {
                                 Text(
-                                    text = "Connection Dashboard",
+                                    text = "Connection",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = if (stats.isConnected) "Active transport detected" else "No active internet link",
+                                    text = if (stats.isConnected) "Active link" else "Disconnected",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -141,7 +145,7 @@ fun NetworkScreen(
                         )
                     }
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -149,7 +153,7 @@ fun NetworkScreen(
                     ) {
                         NetworkMetricBox(
                             modifier = Modifier.weight(1f),
-                            title = "Gateway Latency",
+                            title = "Ping",
                             value = if (stats.pingMs < 0) "Not Tested" else "${stats.pingMs} ms",
                             sub = buildString {
                                 if (stats.minPingMs > 0) append("Min ${stats.minPingMs} • Max ${stats.maxPingMs}") else append("8.8.8.8:53")
@@ -164,9 +168,9 @@ fun NetworkScreen(
                         )
                         NetworkMetricBox(
                             modifier = Modifier.weight(1f),
-                            title = "Latency Jitter",
+                            title = "Jitter",
                             value = if (stats.pingMs < 0) "—" else "${stats.jitterMs} ms",
-                            sub = "RFC 3393 Delay Var",
+                            sub = "Delay variance",
                             tint = if (stats.jitterMs <= 15) NeonGreen else NeonOrange
                         )
                     }
@@ -177,22 +181,22 @@ fun NetworkScreen(
                     ) {
                         NetworkMetricBox(
                             modifier = Modifier.weight(1f),
-                            title = "DNS Resolution",
+                            title = "DNS",
                             value = if (stats.dnsResolutionMs < 0) "—" else "${stats.dnsResolutionMs} ms",
-                            sub = "dns.google lookup",
-                            tint = NeonCyan
+                            sub = "dns.google",
+                            tint = MetallicSilver
                         )
                         NetworkMetricBox(
                             modifier = Modifier.weight(1f),
-                            title = "Packet Loss / Timeouts",
+                            title = "Packet Loss",
                             value = "${stats.packetLossPercent}%",
-                            sub = "${stats.timeoutCount} timeouts recorded",
+                            sub = "${stats.timeoutCount} timeouts",
                             tint = if (stats.packetLossPercent == 0) NeonGreen else NeonRed
                         )
                     }
 
                     PrimaryGradientButton(
-                        text = "Run Advanced Gateway Diagnostics",
+                        text = "Test Gateway",
                         icon = Icons.Default.Speed,
                         onClick = onTestPing,
                         modifier = Modifier.testTag("network_run_ping_button")
@@ -203,8 +207,8 @@ fun NetworkScreen(
             // Speed Test Section
             item {
                 GameBoostSurfaceCard(
-                    containerColor = DarkSurface,
-                    borderColor = DarkSurfaceBorder,
+                    containerColor = SurfaceTitanium,
+                    borderColor = SurfaceTitaniumBorder,
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Row(
@@ -218,7 +222,7 @@ fun NetworkScreen(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(20.dp))
                             Text(
-                                text = "Internet Speed Benchmark",
+                                text = "Speed Test",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary
                             )
@@ -269,7 +273,7 @@ fun NetworkScreen(
                                     .height(8.dp)
                                     .clip(RoundedCornerShape(4.dp)),
                                 color = NeonGreen,
-                                trackColor = DarkSurfaceVariant
+                                trackColor = SurfaceTitaniumVariant
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -281,7 +285,7 @@ fun NetworkScreen(
                                     style = TelemetryMonoStyle.copy(fontSize = 11.5.sp),
                                     color = TextSecondary
                                 )
-                                TextButton(onClick = onCancelSpeedTest, modifier = Modifier.heightIn(min = 44.dp)) {
+                                TextButton(onClick = onCancelSpeedTest, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(text = "Cancel", color = NeonRed, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -289,16 +293,17 @@ fun NetworkScreen(
                     } else {
                         Button(
                             onClick = onStartSpeedTest,
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
+                            border = BorderStroke(1.dp, ZeroXAccentBright.copy(alpha = 0.50f)),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .testTag("network_start_speedtest_button")
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Start Speed Test Benchmark", color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text(text = "Run Speed Test", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -307,25 +312,22 @@ fun NetworkScreen(
             // Network Advisor & Multiplayer Explanation
             item {
                 GameBoostSurfaceCard(
-                    containerColor = DarkSurfaceElevated,
-                    borderColor = NeonCyan.copy(alpha = 0.25f)
+                    containerColor = SurfaceTitaniumElevated,
+                    borderColor = SurfaceTitaniumBorder
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Lightbulb, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Lightbulb, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "Network Advisor & Multiplayer Guidance",
+                            text = "Network Notes",
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
                     }
                     Text(
-                        text = "• Connection Type: ${stats.connectionType}. Crowded public Wi-Fi routers can spike frame-time jitter.\n" +
-                            "• Manual Switching: If cellular provides lower ping than unstable Wi-Fi, switch manually via system settings.\n" +
-                            "• Multiplayer Desync: Packet loss (>5%) causes rubberbanding and hit-reg delay in real-time combat games.\n" +
-                            "• Gateway Measurement: Measures your device's round-trip to standard backbone endpoints, not external game servers.",
+                        text = "${stats.connectionType} · Gateway ping measures public backbone RTT; >5% packet loss causes multiplayer stutter.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -335,11 +337,11 @@ fun NetworkScreen(
             // History Section
             item {
                 SectionLabel(
-                    text = "Network Test History (${networkHistory.size})",
-                    accentColor = NeonPurpleBright,
+                    text = "History (${networkHistory.size})",
+                    accentColor = ZeroXAccentBright,
                     trailingAction = if (networkHistory.isNotEmpty()) {
                         {
-                            TextButton(onClick = onClearHistory, modifier = Modifier.heightIn(min = 40.dp)) {
+                            TextButton(onClick = onClearHistory, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text("Clear", color = NeonRed, style = MaterialTheme.typography.labelMedium)
                             }
                         }
@@ -351,16 +353,16 @@ fun NetworkScreen(
                 item {
                     GameBoostEmptyState(
                         icon = Icons.Default.NetworkCheck,
-                        title = "No network tests logged yet",
-                        description = "Run gateway diagnostics above to measure latency, RFC 3393 jitter, and DNS resolution.",
-                        accentColor = NeonCyan
+                        title = "No Tests Yet",
+                        description = "Run a gateway test above to measure ping, jitter, and DNS.",
+                        accentColor = ZeroXAccentBright
                     )
                 }
             } else {
                 items(networkHistory) { record ->
                     GameBoostSurfaceCard(
-                        containerColor = DarkSurface,
-                        borderColor = DarkSurfaceBorder,
+                        containerColor = SurfaceTitanium,
+                        borderColor = SurfaceTitaniumBorder,
                         contentPadding = PaddingValues(14.dp)
                     ) {
                         Row(
@@ -372,7 +374,7 @@ fun NetworkScreen(
                             Text(
                                 text = "${record.avgPingMs} ms • Jitter ${record.jitterMs}ms",
                                 style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                                color = NeonCyan
+                                color = ZeroXAccentSoft
                             )
                         }
                         Text(text = record.rating, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
@@ -396,13 +398,21 @@ fun NetworkMetricBox(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = DarkSurfaceElevated,
-        border = BorderStroke(1.dp, DarkSurfaceBorder)
+        color = GlassSteel,
+        border = BorderStroke(1.dp, SurfaceTitaniumBorderBright.copy(alpha = 0.7f))
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(text = title, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-            Text(text = value, style = TelemetryMonoStyle.copy(fontSize = 16.sp), color = tint)
-            Text(text = sub, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = TextMuted)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(tint.copy(alpha = 0.8f))
+            )
+            Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(text = title, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(text = value, style = TelemetryMonoStyle.copy(fontSize = 16.sp), color = tint)
+                Text(text = sub, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = TextMuted)
+            }
         }
     }
 }

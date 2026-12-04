@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -14,8 +13,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,7 +51,8 @@ fun SettingsScreen(
     onNavigateToPremium: () -> Unit = {},
     onOpenPermissionCenter: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
-    onOpenHelpFaq: () -> Unit = {}
+    onOpenHelpFaq: () -> Unit = {},
+    onOpenProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -85,6 +87,7 @@ fun SettingsScreen(
     val lastOverlayError by GamingOverlayService.lastOverlayError.collectAsState()
     val overlayLogs by GamingOverlayService.diagnosticLogs.collectAsState()
     var showLogsExpanded by remember { mutableStateOf(false) }
+    val companionController = rememberGamingCompanionController()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -106,32 +109,53 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("settings_lazy_column"),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 GameBoostScreenHeader(
-                    title = "Settings & Sidebar",
-                    subtitle = "Appearance, overlay HUD, permissions & privacy",
+                    title = "Settings",
+                    subtitle = null,
                     icon = Icons.Default.Settings,
-                    iconTint = NeonPurpleBright,
+                    iconTint = ZeroXAccentBright,
                     trailingContent = {
-                        OutlinedButton(
-                            onClick = onNavigateToPremium,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("settings_pro_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, NeonPurple.copy(alpha = 0.6f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonPurpleBright)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Stars, contentDescription = "ZeroX Boost Pro", modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (entitlement.isPremium) "PRO Active" else "Upgrade Pro",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            OutlinedIconButton(
+                                onClick = onOpenProfile,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("settings_profile_button"),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, ZeroXAccentBright.copy(alpha = 0.50f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = "Player Profile",
+                                    tint = MetallicSilver,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onNavigateToPremium,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("settings_pro_button"),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.50f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = AmberWarning)
+                            ) {
+                                Icon(Icons.Default.Stars, contentDescription = "ZeroX Boost Pro", modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (entitlement.isPremium) "Pro Active" else "ZeroX Pro",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 )
@@ -153,71 +177,55 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(22.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ZeroXAccent.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, ZeroXAccentBright.copy(alpha = 0.40f)),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Security, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(19.dp))
+                                }
+                            }
                             Column {
                                 Text(
-                                    text = "Permission Center",
+                                    text = "Permissions",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${permissionAudit.grantedCount}/${permissionAudit.totalApplicableCount} applicable permissions granted",
+                                    text = "${permissionAudit.grantedCount}/${permissionAudit.totalApplicableCount} granted",
                                     color = if (permissionAudit.hasOverlayPermission) NeonGreen else NeonOrange,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
                         }
 
-                        Button(
+                        OutlinedButton(
                             onClick = onOpenPermissionCenter,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_permission_center_button")
                         ) {
                             Text(
                                 text = "Manage",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp
                             )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        permissionAudit.items.take(3).forEach { item ->
-                            val chipColor = when (item.status) {
-                                PermissionStatus.GRANTED -> NeonGreen
-                                PermissionStatus.NOT_GRANTED -> NeonOrange
-                                PermissionStatus.NOT_APPLICABLE -> TextMuted
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = chipColor.copy(alpha = 0.14f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = "${item.title.substringBefore(" ")}: ${item.status.label}",
-                                    color = chipColor,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            // Global Gaming Sidebar Service Card
+            // Floating Sidebar Service Card
             item {
                 GameBoostSurfaceCard(
-                    contentPadding = PaddingValues(14.dp)
+                    contentPadding = PaddingValues(14.dp),
+                    hudCornerAccent = if (serviceRunningState) ZeroXAccentBright else null
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -225,15 +233,34 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.Layers, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(22.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = (if (canDrawOverlay) ZeroXAccentBright else NeonOrange).copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, (if (canDrawOverlay) ZeroXAccentBright else NeonOrange).copy(alpha = 0.35f)),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Layers,
+                                        contentDescription = null,
+                                        tint = if (canDrawOverlay) ZeroXAccentBright else NeonOrange,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                             Column {
-                                Text(text = "Display Over Other Apps", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                 Text(
-                                    text = if (canDrawOverlay) "Granted" else "Required for floating game sidebar",
+                                    text = "Overlay",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (canDrawOverlay) "Granted" else "Required",
                                     color = if (canDrawOverlay) NeonGreen else NeonOrange,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -257,23 +284,23 @@ fun SettingsScreen(
                                     .heightIn(min = 48.dp)
                                     .testTag("settings_overlay_grant_button"),
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                                colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent)
                             ) {
-                                Text(text = "Grant", color = Color.Black, fontWeight = FontWeight.Bold)
+                                Text(text = "Grant", color = Color.White, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPerm) {
-                        HorizontalDivider(color = DarkSurfaceBorder)
+                        HorizontalDivider(color = SurfaceTitaniumBorder)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Foreground Notification", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                                Text("Required on Android 13+ for active sidebar status.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text("Notifications", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                Text("Status bar alerts", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             }
                             TextButton(
                                 onClick = {
@@ -282,22 +309,22 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Allow", color = NeonCyan, fontWeight = FontWeight.Bold)
+                                Text("Allow", color = ZeroXAccentSoft, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
 
                     if (canDrawOverlay) {
-                        HorizontalDivider(color = DarkSurfaceBorder)
+                        HorizontalDivider(color = SurfaceTitaniumBorder)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = "Floating Gaming Sidebar", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                Text(text = "Sidebar", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                 Text(
-                                    text = if (serviceRunningState) "Running over games • Tap or slide edge handle" else "Shows edge handle over Free Fire MAX & other games",
+                                    text = if (serviceRunningState) "Active" else "Off",
                                     color = if (serviceRunningState) NeonGreen else TextSecondary,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -318,7 +345,11 @@ fun SettingsScreen(
                                         overlayActionFeedback = null
                                     }
                                 },
-                                colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = NeonCyan)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = ZeroXAccent,
+                                    uncheckedTrackColor = SurfaceTitaniumVariant
+                                )
                             )
                         }
                     }
@@ -335,15 +366,13 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Appearance & Gaming Preferences", accentColor = NeonPurple) }
+            item { SectionLabel("Sidebar", accentColor = ZeroXAccentBright) }
 
             // Overlay Appearance & Trigger Customization Card
             item {
                 GameBoostSurfaceCard {
-                    Text(text = "Overlay Trigger & HUD Customization", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
-
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(text = "Trigger Vertical Position", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text(text = "Position", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Top", "Center", "Bottom").forEach { pos ->
                                 FilterChip(
@@ -351,8 +380,8 @@ fun SettingsScreen(
                                     onClick = { onUpdateOverlayConfig { it.copy(triggerPosition = pos) } },
                                     label = { Text(pos) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = GamingBlue.copy(alpha = 0.25f),
-                                        selectedLabelColor = NeonCyan
+                                        selectedContainerColor = ZeroXAccent.copy(alpha = 0.24f),
+                                        selectedLabelColor = ZeroXAccentSoft
                                     )
                                 )
                             }
@@ -360,21 +389,21 @@ fun SettingsScreen(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(text = "Trigger Touch Width / Sensitivity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text(text = "Width", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                         @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            listOf(16 to "Slim (16dp)", 24 to "Standard (24dp)", 32 to "Wide (32dp)").forEach { (width, label) ->
+                            listOf(16 to "Slim", 24 to "Standard", 32 to "Wide").forEach { (width, label) ->
                                 FilterChip(
                                     selected = overlayConfig.triggerWidthDp == width,
                                     onClick = { onUpdateOverlayConfig { it.copy(triggerWidthDp = width) } },
-                                    label = { Text(label, fontSize = 11.sp) },
+                                    label = { Text(label, fontSize = 11.5.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = GamingBlue.copy(alpha = 0.25f),
-                                        selectedLabelColor = NeonCyan
+                                        selectedContainerColor = ZeroXAccent.copy(alpha = 0.24f),
+                                        selectedLabelColor = ZeroXAccentSoft
                                     )
                                 )
                             }
@@ -383,11 +412,7 @@ fun SettingsScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = if (entitlement.allowOverlayTheming) {
-                                "Overlay Accent Theme (All Pro Themes Unlocked)"
-                            } else {
-                                "Overlay Accent Theme (Cyan Free • Purple/Green/OLED Pro)"
-                            },
+                            text = "Theme",
                             style = MaterialTheme.typography.labelMedium,
                             color = TextSecondary
                         )
@@ -400,6 +425,12 @@ fun SettingsScreen(
                             listOf("Cyan", "Purple", "Green", "OLED").forEach { accent ->
                                 val isProTheme = accent != "Cyan"
                                 val isUnlocked = !isProTheme || entitlement.allowOverlayTheming
+                                val swatchColor = when (accent) {
+                                    "Cyan" -> NeonCyan
+                                    "Purple" -> NeonPurple
+                                    "Green" -> NeonGreen
+                                    else -> ZeroXAccentBright
+                                }
                                 FilterChip(
                                     selected = overlayConfig.accentTheme == accent,
                                     onClick = {
@@ -407,18 +438,26 @@ fun SettingsScreen(
                                             themeGateFeedback = null
                                             onUpdateOverlayConfig { it.copy(accentTheme = accent) }
                                         } else {
-                                            themeGateFeedback = "$accent overlay theme requires ZeroX Boost Pro. Cyan remains free."
+                                            themeGateFeedback = "$accent requires ZeroX Pro."
                                         }
+                                    },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(swatchColor)
+                                        )
                                     },
                                     label = {
                                         Text(
-                                            text = if (isProTheme && !entitlement.allowOverlayTheming) "$accent PRO" else accent,
+                                            text = if (isProTheme && !entitlement.allowOverlayTheming) "$accent Pro" else accent,
                                             fontSize = 11.sp
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = GamingBlue.copy(alpha = 0.25f),
-                                        selectedLabelColor = NeonCyan
+                                        selectedContainerColor = ZeroXAccent.copy(alpha = 0.24f),
+                                        selectedLabelColor = ZeroXAccentSoft
                                     )
                                 )
                             }
@@ -426,7 +465,7 @@ fun SettingsScreen(
                         if (!themeGateFeedback.isNullOrBlank()) {
                             Text(
                                 text = themeGateFeedback.orEmpty(),
-                                color = NeonPurpleBright,
+                                color = AmberWarning,
                                 fontSize = 11.sp
                             )
                         }
@@ -434,18 +473,21 @@ fun SettingsScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(text = "Default Panel Opacity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                            Text(text = "Opacity", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                             Text(
                                 text = "${(overlayConfig.panelOpacity * 100).toInt()}%",
                                 style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                                color = NeonCyan
+                                color = TextPrimary
                             )
                         }
                         Slider(
                             value = overlayConfig.panelOpacity,
                             onValueChange = { alpha -> onUpdateOverlayConfig { it.copy(panelOpacity = alpha) } },
                             valueRange = 0.5f..1.0f,
-                            colors = SliderDefaults.colors(thumbColor = NeonCyan, activeTrackColor = NeonCyan)
+                            colors = SliderDefaults.colors(
+                                thumbColor = ZeroXAccentBright,
+                                activeTrackColor = ZeroXAccent
+                            )
                         )
                     }
 
@@ -454,92 +496,60 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Open Overlay in Compact HUD Mode", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                            Text("Opens as a compact pill showing timer, temp, and latency.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        }
+                        Text("Compact HUD", style = MaterialTheme.typography.titleSmall, color = TextPrimary, modifier = Modifier.weight(1f))
                         Switch(
                             checked = overlayConfig.defaultCompactMode,
                             onCheckedChange = { compact -> onUpdateOverlayConfig { it.copy(defaultCompactMode = compact) } },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = NeonCyan)
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = ZeroXAccent,
+                                uncheckedTrackColor = SurfaceTitaniumVariant
+                            )
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(text = "Long Session Break Reminder", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text(text = "Break Reminder", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(30, 45, 60).forEach { mins ->
                                 FilterChip(
                                     selected = overlayConfig.longSessionReminderMinutes == mins,
                                     onClick = { onUpdateOverlayConfig { it.copy(longSessionReminderMinutes = mins) } },
-                                    label = { Text("${mins} min") },
+                                    label = { Text("${mins}m") },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = NeonGreen.copy(alpha = 0.2f),
-                                        selectedLabelColor = NeonGreen
+                                        selectedContainerColor = ZeroXAccent.copy(alpha = 0.24f),
+                                        selectedLabelColor = ZeroXAccentSoft
                                     )
                                 )
                             }
                         }
                     }
-                }
-            }
 
-            // Zero Usage Tracking Launch Mode Notice
-            item {
-                GameBoostSurfaceCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(20.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Privacy-First Session Launching", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                            Text(
-                                text = "Sessions start cleanly from Gaming Space or Command Center with zero cross-app usage tracking.",
-                                color = TextSecondary,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            }
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
-            // Overlay Diagnostic Logs & OEM Restrictions Card
-            item {
-                GameBoostSurfaceCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Terminal, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                            Text(text = "Overlay Diagnostics & OEM Notes", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        }
+                        Text(text = "Overlay Logs", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         TextButton(
                             onClick = { showLogsExpanded = !showLogsExpanded },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text(if (showLogsExpanded) "Hide Logs" else "View Logs (${overlayLogs.size})", color = NeonCyan, fontSize = 11.sp)
+                            Text(if (showLogsExpanded) "Hide" else "View (${overlayLogs.size})", color = ZeroXAccentSoft, fontSize = 12.sp)
                         }
                     }
-
-                    Text(
-                        text = "Android & OEM Notes: On Xiaomi/POCO/Redmi (MIUI/HyperOS), allow 'Display pop-up windows while running in the background' in App Info. Some full-screen games or OEM Game Turbo modes restrict third-party overlays without root.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
 
                     if (showLogsExpanded) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorder)
+                            color = GlassSteel,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                         ) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (overlayLogs.isEmpty()) {
-                                    Text("No overlay events recorded yet. Toggle the service above to trace WindowManager status.", color = TextMuted, fontSize = 10.5.sp)
+                                    Text("No events recorded.", color = TextMuted, fontSize = 11.sp)
                                 } else {
                                     overlayLogs.take(12).forEach { entry ->
                                         Text(entry, style = TelemetryMonoStyle.copy(fontSize = 10.sp), color = TextPrimary)
@@ -551,29 +561,25 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionLabel("Data & Privacy", accentColor = NeonGreen) }
+            gamingCompanionItems(companionController)
 
-            // Privacy, Consent & AdMob Transparency Card
+            item { SectionLabel("Privacy", accentColor = MetallicSilver) }
+
+            // Privacy & Consent Card
             item {
                 GameBoostSurfaceCard {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                        Text(
-                            text = "Privacy & Ad Consent",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Text(
+                        text = "Privacy & Ads",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
 
                     Text(
-                        text = if (adManager.isAdFreeEntitled()) {
-                            "Status: Ad-Free Pro entitlement active — ordinary ads are hidden."
+                        text = if (entitlement.isPremium) {
+                            "Pro Light Banner Mode (Sponsored cards hidden) · ${adState.consentStatusMessage} · ${adState.sdkStatusMessage}"
                         } else {
-                            "Consent: ${adState.consentStatusMessage}\nSDK: ${adState.sdkStatusMessage}"
+                            "${adState.consentStatusMessage} · ${adState.sdkStatusMessage}"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
@@ -590,9 +596,10 @@ fun SettingsScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_privacy_policy_button"),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan)
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
-                            Text("Privacy Policy", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Privacy Policy", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
 
                         OutlinedButton(
@@ -600,13 +607,13 @@ fun SettingsScreen(
                                 val act = context.findActivity()
                                 if (act != null && adState.isPrivacyOptionsRequired) {
                                     adManager.showPrivacyOptionsForm(act) { err ->
-                                        privacyActionFeedback = err ?: "Consent preferences updated."
+                                        privacyActionFeedback = err ?: "Preferences updated."
                                     }
                                 } else {
                                     privacyActionFeedback = if (adState.isPrivacyOptionsRequired) {
-                                        "Open from main activity to update UMP consent."
+                                        "Open from main activity."
                                     } else {
-                                        "UMP privacy options form is only required in regulated regions (e.g., EEA/UK)."
+                                        "Not required in your region."
                                     }
                                 }
                             },
@@ -615,9 +622,10 @@ fun SettingsScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_ad_privacy_options_button"),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonGreen)
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
-                            Text("Ad Privacy Options", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Ad Consent", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
 
@@ -625,7 +633,7 @@ fun SettingsScreen(
                         Text(
                             text = privacyActionFeedback.orEmpty(),
                             color = TextMuted,
-                            fontSize = 10.5.sp
+                            fontSize = 11.sp
                         )
                     }
                 }
@@ -647,26 +655,19 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.BugReport, contentDescription = null, tint = NeonOrange, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.BugReport, contentDescription = null, tint = NeonOrange, modifier = Modifier.size(18.dp))
                                 Text(
                                     text = "AdMob Diagnostics & Status",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = TextPrimary,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (adState.isTestMode) NeonGreen.copy(alpha = 0.15f) else DarkSurfaceBorder
-                            ) {
-                                Text(
-                                    text = if (adState.isTestMode) "TEST MODE" else "PRODUCTION",
-                                    color = if (adState.isTestMode) NeonGreen else TextSecondary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
+                            StatusPillBadge(
+                                text = if (adState.isTestMode) "TEST MODE" else "PRODUCTION",
+                                color = if (adState.isTestMode) NeonGreen else TextSecondary,
+                                showDot = false
+                            )
                         }
 
                         Row(
@@ -674,7 +675,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Mobile Ads SDK:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text("SDK:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             val sdkLabel = if (adState.isSdkInitialized) {
                                 if (adState.totalAdaptersCount > 0) {
                                     "Initialized (${adState.readyAdaptersCount}/${adState.totalAdaptersCount} ready)"
@@ -682,12 +683,12 @@ fun SettingsScreen(
                                     "Initialized"
                                 }
                             } else {
-                                "Standby / Initializing"
+                                "Initializing"
                             }
                             Text(
                                 text = sdkLabel,
                                 color = if (adState.isSdkInitialized) NeonGreen else NeonOrange,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp
                             )
                         }
@@ -697,11 +698,11 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("UMP Can Request Ads:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text("Consent:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             Text(
-                                text = if (adState.canRequestAds) "Granted / Ready (true)" else "Pending / Restricted (false)",
+                                text = if (adState.canRequestAds) "Ready" else "Pending",
                                 color = if (adState.canRequestAds) NeonGreen else NeonOrange,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp
                             )
                         }
@@ -711,75 +712,12 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Ad Eligibility:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text("Counters:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             Text(
-                                text = when {
-                                    adManager.isAdFreeEntitled() -> "Ad-Free (Pro User)"
-                                    !adState.isNetworkAvailable -> "Suppressed (Offline)"
-                                    !adState.canRequestAds -> "Suppressed (No Consent)"
-                                    else -> "Eligible (Idle Browsing)"
-                                },
-                                color = if (!adManager.isAdFreeEntitled() && adState.canRequestAds && adState.isNetworkAvailable) NeonGreen else TextMuted,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Placements Live Status:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                Text(
-                                    text = "Home: ${adState.homeBannerStatus.name} | Native: ${adState.nativeSponsoredStatus.name}",
-                                    color = TextPrimary,
-                                    fontSize = 11.sp
-                                )
-                            }
-                            val lastLoc = adState.lastBannerLocation
-                            if (lastLoc != null) {
-                                Text(
-                                    text = "Latest Banner (${lastLoc.name}): ${adState.lastBannerStatus.name} | Reports Banner: ${adState.reportsBannerStatus.name}",
-                                    color = TextMuted,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Ad Outcome Counters:", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            Text(
-                                text = "Req: ${adState.totalRequestsCount} | Loaded: ${adState.totalLoadedCount} | NoFill: ${adState.noFillCount} | Err: ${adState.failedCount}",
+                                text = "Req ${adState.totalRequestsCount} · Ok ${adState.totalLoadedCount} · Err ${adState.failedCount}",
                                 style = TelemetryMonoStyle.copy(fontSize = 10.5.sp),
-                                color = NeonCyan
+                                color = TextPrimary
                             )
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            val errHeading = if (adState.lastErrorCode != null) {
-                                "Last Load Outcome (Error Code ${adState.lastErrorCode}):"
-                            } else {
-                                "Last Load Outcome / Error:"
-                            }
-                            Text(errHeading, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp),
-                                color = DarkBackground
-                            ) {
-                                Text(
-                                    text = adState.lastAdError ?: "No errors recorded.",
-                                    color = if (adState.lastAdError != null) NeonOrange else TextMuted,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.padding(8.dp)
-                                )
-                            }
                         }
 
                         Button(
@@ -787,9 +725,9 @@ fun SettingsScreen(
                                 val act = context.findActivity()
                                 if (act != null) {
                                     adManager.retryConsentAndSdkFlow(act)
-                                    privacyActionFeedback = "Re-requesting UMP consent and initializing Mobile Ads..."
+                                    privacyActionFeedback = "Retrying SDK initialization..."
                                 } else {
-                                    privacyActionFeedback = "Activity unavailable for consent retry."
+                                    privacyActionFeedback = "Activity unavailable."
                                 }
                             },
                             modifier = Modifier
@@ -797,14 +735,14 @@ fun SettingsScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_retry_admob_button"),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                            colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent)
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Retry Consent & SDK Initialization",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold,
+                                text = "Retry SDK",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp
                             )
                         }
@@ -812,58 +750,40 @@ fun SettingsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(DarkBackground, RoundedCornerShape(8.dp))
+                                .background(GlassSteel, RoundedCornerShape(8.dp))
                                 .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(
-                                text = "Active AdMob Configuration:",
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            )
-                            Text(
-                                text = "• App ID: ${AdMobConfig.currentAppId}",
-                                color = TextSecondary,
-                                fontSize = 10.sp
-                            )
-                            Text(
-                                text = "• Banner ID: ${AdMobConfig.currentBannerAdUnitId}",
-                                color = NeonCyan,
-                                fontSize = 10.sp
-                            )
-                            Text(
-                                text = "• Native Advanced ID: ${AdMobConfig.currentNativeAdUnitId}",
-                                color = NeonGreen,
-                                fontSize = 10.sp
-                            )
+                            Text(text = "App: ${AdMobConfig.currentAppId}", color = TextSecondary, fontSize = 10.sp)
+                            Text(text = "Banner: ${AdMobConfig.currentBannerAdUnitId}", color = TextSecondary, fontSize = 10.sp)
+                            Text(text = "Native: ${AdMobConfig.currentNativeAdUnitId}", color = TextSecondary, fontSize = 10.sp)
                         }
 
                         OutlinedButton(
                             onClick = {
                                 val isTest = adManager.toggleAdMobTestMode()
-                                privacyActionFeedback = if (isTest) "Switched to Official Google Sample Test Ad Units" else "Switched to Production AdMob IDs (pub-9880038173911569)"
+                                privacyActionFeedback = if (isTest) "Test ads enabled" else "Production ads enabled"
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_toggle_test_mode_button"),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (adState.isTestMode) NeonGreen else NeonCyan)
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
                             Text(
-                                text = if (adState.isTestMode) "Switch to Production IDs" else "Use Development Test IDs",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                text = if (adState.isTestMode) "Use Production IDs" else "Use Test IDs",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
             }
 
-            item { SectionLabel("About & Support", accentColor = NeonCyan) }
+            item { SectionLabel("About", accentColor = ZeroXAccentBright) }
 
-            // About & Help FAQ Navigation + Engineering Transparency Card
             item {
                 GameBoostSurfaceCard {
                     Row(
@@ -876,12 +796,13 @@ fun SettingsScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_about_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan)
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
                             Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("About ZeroX Boost", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("About", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                         OutlinedButton(
                             onClick = onOpenHelpFaq,
@@ -889,33 +810,28 @@ fun SettingsScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("settings_help_faq_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonPurpleBright)
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
-                            Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Help & FAQ", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Help & FAQ", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
                     SettingRow(
                         icon = Icons.Default.Info,
-                        title = "App Version",
-                        subtitle = "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+                        title = "Version",
+                        subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                     )
 
                     SettingRow(
                         icon = Icons.Default.Security,
-                        title = "Zero Root & Zero Game Tampering",
-                        subtitle = "Runs strictly in standard Android user space. Never injects code or modifies game OBB/data files."
-                    )
-
-                    SettingRow(
-                        icon = Icons.Default.Speed,
-                        title = "Real Device Measurement Integrity",
-                        subtitle = "Displays genuine PowerManager thermal status and TCP latency. We never show fake FPS numbers."
+                        title = "Privacy",
+                        subtitle = "Local telemetry only, zero game tampering."
                     )
                 }
             }
@@ -925,38 +841,38 @@ fun SettingsScreen(
     if (showPrivacyPolicyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyPolicyDialog = false },
-            containerColor = DarkSurface,
-            shape = RoundedCornerShape(20.dp),
+            containerColor = SurfaceTitaniumElevated,
+            shape = RoundedCornerShape(16.dp),
             title = {
                 Text(
                     text = "ZeroX Boost Privacy Policy",
                     color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp
                 )
             },
             text = {
                 Text(
-                    text = "• Local Telemetry Only: CPU, RAM, battery, thermal status, and saved game profiles remain stored locally in Room on your device.\n" +
-                        "• Zero Usage Tracking: ZeroX Boost does not request Package Usage Access or track foreground activity across other apps.\n" +
-                        "• Advertising & Consent: Non-intrusive banners on idle browsing screens use the Google Mobile Ads SDK and User Messaging Platform (UMP) where required.\n" +
-                        "• Zero Gameplay Interference: Ads never appear during active gaming sessions, benchmarks, scans, tools, or inside the floating overlay.",
+                    text = "• Hardware telemetry and profiles stay local on your device.\n" +
+                        "• Zero cross-app usage tracking.\n" +
+                        "• Idle ads use Google Mobile Ads & UMP consent; zero ads during sessions.",
                     color = TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     lineHeight = 18.sp
                 )
             },
             confirmButton = {
                 Button(
                     onClick = { showPrivacyPolicyDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Close", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Close", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
     }
+    GamingCompanionDialogs(companionController)
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -973,23 +889,15 @@ fun SettingRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = RoundedCornerShape(10.dp),
-            color = DarkSurfaceElevated
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = NeonCyan,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(19.dp)
+        )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,

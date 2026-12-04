@@ -31,8 +31,8 @@ data class EntitlementState(
 )
 
 /**
- * Holds the active runtime Pro entitlement state derived strictly from verified
- * Google Play Billing purchase records (never from SharedPreferences booleans).
+ * Holds the active runtime Pro entitlement state derived from verified
+ * Google Play Billing purchase records.
  */
 object MembershipManager {
 

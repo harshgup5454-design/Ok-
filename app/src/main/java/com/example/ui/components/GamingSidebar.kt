@@ -3,11 +3,14 @@ package com.example.ui.components
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import com.example.data.DeviceStats
 import com.example.data.NetworkStats
 import com.example.data.OverlayConfig
+import com.example.service.GamingOverlayService
 
 @Composable
 fun GamingSidebarContainer(
@@ -27,9 +30,12 @@ fun GamingSidebarContainer(
     onOpenSensitivityCalc: (() -> Unit)? = null,
     onRequestAimTrainer: (() -> Unit)? = null,
     onPersistAppearance: ((accent: String, opacity: Float, compact: Boolean) -> Unit)? = null,
+    onUpdateOverlayConfig: (((OverlayConfig) -> OverlayConfig) -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val isServiceRunning by GamingOverlayService.isServiceRunning.collectAsState()
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -48,6 +54,22 @@ fun GamingSidebarContainer(
     ) {
         content()
 
+        if (overlayConfig.crosshairEnabled && !isServiceRunning) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .testTag("inapp_crosshair_preview"),
+                contentAlignment = Alignment.Center
+            ) {
+                CrosshairReticleCanvas(
+                    style = overlayConfig.crosshairStyle,
+                    colorName = overlayConfig.crosshairColor,
+                    sizeDp = overlayConfig.crosshairSizeDp,
+                    opacity = overlayConfig.crosshairOpacity
+                )
+            }
+        }
+
         GamingSidebarContent(
             isOpen = isOpen,
             onClose = onClose,
@@ -60,6 +82,10 @@ fun GamingSidebarContainer(
             thermalHeadroom = deviceStats.thermalHeadroom,
             pingMs = networkStats.pingMs,
             jitterMs = networkStats.jitterMs,
+            isNetworkConnected = networkStats.isConnected,
+            connectionType = networkStats.connectionType,
+            wifiBandLabel = networkStats.wifiBandLabel,
+            packetLossPercent = networkStats.packetLossPercent,
             refreshRateHz = deviceStats.displayRefreshRate,
             isCharging = deviceStats.isCharging,
             triggerPosition = overlayConfig.triggerPosition,
@@ -77,6 +103,7 @@ fun GamingSidebarContainer(
             onOpenSensitivityCalc = onOpenSensitivityCalc,
             onRequestAimTrainer = onRequestAimTrainer,
             onPersistAppearance = onPersistAppearance,
+            onUpdateOverlayConfig = onUpdateOverlayConfig,
             isSystemOverlay = false,
             modifier = Modifier.matchParentSize()
         )

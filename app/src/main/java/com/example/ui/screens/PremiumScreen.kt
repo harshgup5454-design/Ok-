@@ -3,7 +3,10 @@ package com.example.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -21,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.R
 import com.example.billing.BillingConnectionState
 import com.example.billing.BillingManager
 import com.example.billing.BillingOffer
@@ -30,8 +35,6 @@ import com.example.billing.PurchaseFlowStatus
 import com.example.data.MembershipManager
 import com.example.ui.components.*
 import com.example.ui.theme.*
-
-import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 @Composable
@@ -47,6 +50,8 @@ fun PremiumScreen(
     val entitlement by MembershipManager.entitlement.collectAsState()
     val billingState by billingManager.billingState.collectAsState()
     var manageActionError by remember { mutableStateOf<String?>(null) }
+    var showTokenDetails by remember { mutableStateOf(false) }
+    var showBillingTerms by remember { mutableStateOf(false) }
 
     GameBoostAppBackground {
         LazyColumn(
@@ -59,8 +64,11 @@ fun PremiumScreen(
             // Hero Header
             item {
                 GameBoostHeroCard(
-                    accentStart = NeonPurple,
-                    accentEnd = NeonCyan
+                    accentStart = AmberWarning,
+                    accentEnd = ZeroXAccent,
+                    backgroundResId = R.drawable.img_esports_pro_vip,
+                    rightAlignedArtwork = true,
+                    artworkAspectRatio = 16f / 9f
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -69,7 +77,8 @@ fun PremiumScreen(
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
                         ) {
                             if (onBackClick != null) {
                                 IconButton(
@@ -85,56 +94,38 @@ fun PremiumScreen(
                                     )
                                 }
                             }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = NeonPurple.copy(alpha = 0.2f),
-                                border = BorderStroke(1.dp, NeonPurple.copy(alpha = 0.5f)),
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Stars,
-                                        contentDescription = null,
-                                        tint = NeonPurpleBright,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
+                            ZeroXLogoMark(size = 40.dp)
                             Column {
                                 Text(
-                                    text = "ZeroX BOOST PRO",
+                                    text = "ZeroX Pro",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = TextPrimary,
-                                    letterSpacing = 1.2.sp
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Google Play Billing Upgrade",
+                                    text = "Google Play Billing",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = NeonPurpleBright
+                                    color = AmberWarning
                                 )
                             }
                         }
 
                         StatusPillBadge(
                             text = when {
-                                entitlement.isPremium -> "PRO ACTIVE"
+                                entitlement.isPremium -> "ACTIVE"
                                 entitlement.isPendingPurchase -> "PENDING"
-                                else -> "FREE TIER"
+                                else -> "FREE"
                             },
                             color = when {
-                                entitlement.isPremium -> NeonPurpleBright
+                                entitlement.isPremium -> NeonGreen
                                 entitlement.isPendingPurchase -> NeonOrange
-                                else -> NeonCyan
+                                else -> TextSecondary
                             }
                         )
                     }
 
                     Text(
-                        text = if (billingState.connectionState == BillingConnectionState.SERVICE_UNAVAILABLE) {
-                            "Pro upgrades are processed through Google Play Store when installed via Google Play. All core ZeroX Boost diagnostics, Autopilot, Network, Aim Lab, and Benchmark tools remain 100% Free."
-                        } else {
-                            "Optional Pro upgrade via Google Play Billing. All core diagnostics, Autopilot, and benchmark tools remain 100% Free."
-                        },
+                        text = "Optional Pro upgrade via Google Play. Diagnostics, Autopilot, Network & Benchmark stay Free.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -145,8 +136,8 @@ fun PremiumScreen(
             item {
                 GameBoostSurfaceCard(
                     modifier = Modifier.testTag("premium_status_card"),
-                    containerColor = if (entitlement.isPremium) DarkSurfaceElevated else DarkSurface,
-                    borderColor = if (entitlement.isPremium) NeonPurple.copy(alpha = 0.55f) else DarkSurfaceBorder
+                    containerColor = if (entitlement.isPremium) SurfaceTitaniumElevated else SurfaceTitanium,
+                    borderColor = if (entitlement.isPremium) AmberWarning.copy(alpha = 0.55f) else SurfaceTitaniumBorder
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -158,15 +149,15 @@ fun PremiumScreen(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "Subscription & Entitlement Status",
+                                text = "Entitlement",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
                             Text(
                                 text = entitlement.tier.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (entitlement.isPremium) NeonPurpleBright else NeonCyan,
-                                fontWeight = FontWeight.Bold
+                                color = if (entitlement.isPremium) AmberWarning else TextPrimary,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = entitlement.billingStatusMessage,
@@ -177,20 +168,39 @@ fun PremiumScreen(
                     }
 
                     if (entitlement.activeProductId != null || billingState.activeTokenFingerprint != null) {
-                        HorizontalDivider(color = DarkSurfaceBorder)
+                        HorizontalDivider(color = SurfaceTitaniumBorder)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Plan ID: ${entitlement.activeProductId ?: "None"} • Verification: ${entitlement.verificationSource}",
-                                style = TelemetryMonoStyle.copy(fontSize = 10.5.sp),
-                                color = TextMuted
-                            )
-                            val fp = entitlement.tokenFingerprint ?: billingState.activeTokenFingerprint
-                            if (!fp.isNullOrBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showTokenDetails = !showTokenDetails },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = "Verified Token Fingerprint: $fp",
-                                    style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                                    color = TextMuted
+                                    text = "Plan: ${entitlement.activeProductId ?: "None"} · ${entitlement.verificationSource}",
+                                    style = TelemetryMonoStyle.copy(fontSize = 10.5.sp),
+                                    color = TextMuted,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                val fp = entitlement.tokenFingerprint ?: billingState.activeTokenFingerprint
+                                if (!fp.isNullOrBlank()) {
+                                    Text(
+                                        text = if (showTokenDetails) "Hide" else "Token",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ZeroXAccentSoft
+                                    )
+                                }
+                            }
+                            AnimatedVisibility(visible = showTokenDetails) {
+                                val fp = entitlement.tokenFingerprint ?: billingState.activeTokenFingerprint
+                                if (!fp.isNullOrBlank()) {
+                                    Text(
+                                        text = "Token Fingerprint: $fp",
+                                        style = TelemetryMonoStyle.copy(fontSize = 10.sp),
+                                        color = TextMuted
+                                    )
+                                }
                             }
                         }
                     }
@@ -198,7 +208,7 @@ fun PremiumScreen(
                     BillingFeedbackBanner(billingState = billingState)
 
                     if (BuildConfig.DEBUG) {
-                        HorizontalDivider(color = DarkSurfaceBorder)
+                        HorizontalDivider(color = SurfaceTitaniumBorder)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -216,7 +226,7 @@ fun PremiumScreen(
                                     .heightIn(min = 48.dp)
                                     .testTag("premium_debug_preview_button"),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (entitlement.isPremium) NeonGreen else NeonPurpleBright
+                                    contentColor = if (entitlement.isPremium) NeonGreen else ZeroXAccentSoft
                                 ),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
@@ -233,18 +243,18 @@ fun PremiumScreen(
 
             // Google Play Subscription Plan Cards
             item {
-                SectionLabel("Google Play Plans", accentColor = NeonPurpleBright)
+                SectionLabel("Plans", accentColor = AmberWarning)
             }
 
             item {
                 val catalog = billingState.catalog
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PlanOfferCard(
-                        planName = "ZeroX Boost Pro Monthly",
+                        planName = "Pro Monthly",
                         productId = catalog.monthlySubscriptionId,
                         offer = billingState.monthlyOffer,
-                        subtitle = "Flexible monthly Google Play subscription • Cancel anytime",
-                        accentColor = NeonCyan,
+                        subtitle = "Billed monthly",
+                        accentColor = ZeroXAccentBright,
                         isCurrentlyActive = entitlement.isPremium && entitlement.activeProductId == catalog.monthlySubscriptionId,
                         isBillingReady = billingState.connectionState == BillingConnectionState.CONNECTED,
                         isPurchaseInProgress = billingState.purchaseStatus is PurchaseFlowStatus.LaunchingCheckout,
@@ -255,11 +265,11 @@ fun PremiumScreen(
                     )
 
                     PlanOfferCard(
-                        planName = "ZeroX Boost Pro Yearly",
+                        planName = "Pro Yearly",
                         productId = catalog.yearlySubscriptionId,
                         offer = billingState.yearlyOffer,
-                        subtitle = "Annual Google Play subscription",
-                        accentColor = NeonPurpleBright,
+                        subtitle = "Billed yearly",
+                        accentColor = AmberWarning,
                         isCurrentlyActive = entitlement.isPremium && entitlement.activeProductId == catalog.yearlySubscriptionId,
                         isBillingReady = billingState.connectionState == BillingConnectionState.CONNECTED,
                         isPurchaseInProgress = billingState.purchaseStatus is PurchaseFlowStatus.LaunchingCheckout,
@@ -271,10 +281,10 @@ fun PremiumScreen(
 
                     billingState.oneTimeOffers.forEach { oneTimeOffer ->
                         PlanOfferCard(
-                            planName = oneTimeOffer.title.ifBlank { "ZeroX Boost Pro Pass" },
+                            planName = oneTimeOffer.title.ifBlank { "Pro Pass" },
                             productId = oneTimeOffer.productId,
                             offer = oneTimeOffer,
-                            subtitle = "One-time Google Play product • No recurring charges",
+                            subtitle = "One-time pass",
                             accentColor = NeonGreen,
                             isCurrentlyActive = entitlement.isPremium && entitlement.activeProductId == oneTimeOffer.productId,
                             isBillingReady = billingState.connectionState == BillingConnectionState.CONNECTED,
@@ -292,10 +302,10 @@ fun PremiumScreen(
             item {
                 GameBoostSurfaceCard {
                     Text(
-                        text = "Account & Subscription Controls",
+                        text = "Subscription",
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
 
                     Row(
@@ -309,11 +319,11 @@ fun PremiumScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("premium_restore_purchases_button"),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan)
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Restore Purchases", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Restore", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         OutlinedButton(
@@ -330,11 +340,11 @@ fun PremiumScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("premium_manage_subscription_button"),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonPurpleBright)
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ZeroXAccentSoft)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Manage Subscription", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Manage", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -352,59 +362,75 @@ fun PremiumScreen(
             item {
                 GameBoostSurfaceCard {
                     Text(
-                        text = "Free vs Pro Feature Matrix",
+                        text = "Free vs Pro",
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Capability / Module", style = MaterialTheme.typography.labelSmall, color = TextSecondary, modifier = Modifier.weight(1.8f))
-                        Text("Free", style = MaterialTheme.typography.labelSmall, color = NeonCyan, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("Pro", style = MaterialTheme.typography.labelSmall, color = NeonPurpleBright, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("Feature", style = MaterialTheme.typography.labelSmall, color = TextSecondary, modifier = Modifier.weight(1.8f))
+                        Text("Free", style = MaterialTheme.typography.labelSmall, color = TextPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("Pro", style = MaterialTheme.typography.labelSmall, color = AmberWarning, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     }
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
-                    ComparisonRow("Core Hardware Diagnostics", "Included", "Included")
-                    ComparisonRow("Gateway Latency & Jitter", "Included", "Included")
-                    ComparisonRow("Benchmark Lab & Aim Lab", "Included", "Included")
-                    ComparisonRow("Game Space & Gaming Autopilot", "Included", "Included")
-                    ComparisonRow("Advertisements", "Home & Reports", "Completely Ad-Free")
-                    ComparisonRow("Overlay Themes & Accents", "Cyan Default", "Purple / Green / OLED")
-                    ComparisonRow("Game Profile Customization", "3 Core Profiles", "+ Pro Presets & Tags")
-                    ComparisonRow("Advanced Session Reports", "Standard", "Efficiency & Export")
-                    ComparisonRow("Report History & Compare", "Last 10 Runs", "Extended (50+ Runs)")
+                    ComparisonRow("Diagnostics & Ping", "Included", "Included")
+                    ComparisonRow("Benchmark & Aim Lab", "Included", "Included")
+                    ComparisonRow("Game Space & Autopilot", "Included", "Included")
+                    ComparisonRow("Ads", "Banners + Sponsored", "Light Banners Only")
+                    ComparisonRow("Overlay Accents", "Default", "All Themes")
+                    ComparisonRow("Game Profiles", "3 Core", "4 Pro Presets")
+                    ComparisonRow("Session History", "Last 10", "50 + Pro Insights")
                 }
             }
 
-            // Renewal & Cancellation Disclosure Card
+            // Renewal & Cancellation Disclosure Card (collapsed by default)
             item {
-                GameBoostSurfaceCard(containerColor = DarkSurfaceElevated) {
+                GameBoostSurfaceCard(containerColor = SurfaceTitaniumElevated) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showBillingTerms = !showBillingTerms },
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Payment, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                        Text(
-                            text = "Renewal, Cancellation & Verification Policy",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Payment, contentDescription = null, tint = MetallicSilver, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "Billing & Cancellation Terms",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showBillingTerms) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = ZeroXAccentSoft,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
-                    Text(
-                        text = "• Billing & Auto-Renewal: Subscriptions are billed exclusively through your Google Play account and renew automatically unless cancelled at least 24 hours before the end of the current period.\n" +
-                            "• Easy Cancellation: Tap 'Manage Subscription' above or open Google Play → Payments & subscriptions anytime. Cancelled plans stay active until the paid period ends.\n" +
-                            "• Pending Payments & Refunds: Pending payments unlock Pro only after Google Play confirms payment. Refunded, voided, or expired subscriptions revoke Pro access automatically.\n" +
-                            "• Essential Tools Always Free: Hardware telemetry, Network diagnostics, Benchmark Lab, Aim Lab, Game Space, and Gaming Autopilot remain 100% Free.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
+                    AnimatedVisibility(visible = showBillingTerms) {
+                        Text(
+                            text = "• Billing & Auto-Renewal: Subscriptions are billed exclusively through your Google Play account and renew automatically unless cancelled at least 24 hours before the end of the current period.\n" +
+                                "• Easy Cancellation: Tap 'Manage' above or open Google Play → Payments & subscriptions anytime. Cancelled plans stay active until the paid period ends.\n" +
+                                "• Pending Payments & Refunds: Pending payments unlock Pro only after Google Play confirms payment. Refunded, voided, or expired subscriptions revoke Pro access automatically.\n" +
+                                "• Essential Tools Always Free: Hardware telemetry, Network diagnostics, Benchmark Lab, Aim Lab, Game Space, and Gaming Autopilot remain 100% Free.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                 }
             }
         }
@@ -418,12 +444,12 @@ private fun BillingFeedbackBanner(billingState: BillingUiState) {
         is PurchaseFlowStatus.Pending -> NeonOrange to status.message
         is PurchaseFlowStatus.Cancelled -> TextSecondary to status.message
         is PurchaseFlowStatus.Failed -> NeonRed to status.message
-        is PurchaseFlowStatus.Restoring -> NeonCyan to "Restoring purchases from Google Play..."
-        is PurchaseFlowStatus.LaunchingCheckout -> NeonCyan to "Opening Google Play checkout for ${status.productId}..."
-        PurchaseFlowStatus.Connecting -> NeonCyan to "Connecting to Google Play Billing..."
+        is PurchaseFlowStatus.Restoring -> ZeroXAccentSoft to "Restoring purchases from Google Play..."
+        is PurchaseFlowStatus.LaunchingCheckout -> ZeroXAccentSoft to "Opening Google Play checkout for ${status.productId}..."
+        PurchaseFlowStatus.Connecting -> MetallicSilver to "Connecting to Google Play Billing..."
         PurchaseFlowStatus.Idle -> when (billingState.connectionState) {
             BillingConnectionState.CONNECTED -> NeonGreen to billingState.statusBannerMessage
-            BillingConnectionState.CONNECTING -> NeonCyan to billingState.statusBannerMessage
+            BillingConnectionState.CONNECTING -> MetallicSilver to billingState.statusBannerMessage
             BillingConnectionState.DISCONNECTED,
             BillingConnectionState.SERVICE_UNAVAILABLE -> TextMuted to billingState.statusBannerMessage
         }
@@ -460,7 +486,7 @@ private fun PlanOfferCard(
     onSubscribeClick: () -> Unit
 ) {
     GameBoostSurfaceCard(
-        borderColor = if (isCurrentlyActive) accentColor else DarkSurfaceBorder
+        borderColor = if (isCurrentlyActive) accentColor else SurfaceTitaniumBorder
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -481,11 +507,6 @@ private fun PlanOfferCard(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
-                )
-                Text(
-                    text = "SKU: $productId",
-                    style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                    color = TextMuted
                 )
             }
 
@@ -533,9 +554,9 @@ private fun PlanOfferCard(
                 .testTag(buttonTag),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = accentColor,
-                contentColor = Color.Black,
-                disabledContainerColor = DarkSurfaceElevated,
+                containerColor = ZeroXAccent,
+                contentColor = Color.White,
+                disabledContainerColor = SurfaceTitaniumElevated,
                 disabledContentColor = TextMuted
             )
         ) {
@@ -548,7 +569,7 @@ private fun PlanOfferCard(
                     else -> "Subscribe (${offer.formattedPrice} ${offer.billingPeriodLabel})"
                 },
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
@@ -565,7 +586,7 @@ fun ComparisonRow(feature: String, free: String, pro: String) {
     ) {
         Text(feature, style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1.8f))
         Text(free, style = MaterialTheme.typography.labelSmall, color = TextSecondary, modifier = Modifier.weight(1f))
-        Text(pro, style = MaterialTheme.typography.labelSmall, color = NeonPurpleBright, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(pro, style = MaterialTheme.typography.labelSmall, color = AmberWarning, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
     }
 }
 

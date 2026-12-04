@@ -56,19 +56,21 @@ class MainNavigationAndSettingsResumeTest {
         // Navigate across all 5 tabs cleanly
         composeActivityRule.onNodeWithTag("nav_tab_space").performClick()
         composeActivityRule.waitForIdle()
-        composeActivityRule.onNodeWithText("GAMING SPACE").assertIsDisplayed()
+        composeActivityRule.onNodeWithText("Gaming Space").assertIsDisplayed()
 
         composeActivityRule.onNodeWithTag("nav_tab_tools").performClick()
         composeActivityRule.waitForIdle()
-        composeActivityRule.onNodeWithText("GAMING TOOLS").assertIsDisplayed()
+        composeActivityRule.onNodeWithText("Gaming Tools").assertIsDisplayed()
 
         composeActivityRule.onNodeWithTag("nav_tab_reports").performClick()
         composeActivityRule.waitForIdle()
-        composeActivityRule.onNodeWithText("FPS Validation & Telemetry Reports").assertIsDisplayed()
+        composeActivityRule.onNodeWithTag("reports_lazy_column").assertIsDisplayed()
+        composeActivityRule.onAllNodesWithText("Reports").onFirst().assertIsDisplayed()
 
         composeActivityRule.onNodeWithTag("nav_tab_settings").performClick()
         composeActivityRule.waitForIdle()
-        composeActivityRule.onNodeWithText("Settings & Sidebar").assertIsDisplayed()
+        composeActivityRule.onNodeWithTag("settings_lazy_column").assertIsDisplayed()
+        composeActivityRule.onAllNodesWithText("Settings").onFirst().assertIsDisplayed()
 
         // Reach Permission Center from Settings and return via Back button
         composeActivityRule.onNodeWithTag("settings_permission_center_button").performClick()
@@ -76,7 +78,8 @@ class MainNavigationAndSettingsResumeTest {
         composeActivityRule.onNodeWithTag("permission_center_screen").assertIsDisplayed()
         composeActivityRule.onNodeWithTag("permission_center_back_button").performClick()
         composeActivityRule.waitForIdle()
-        composeActivityRule.onNodeWithText("Settings & Sidebar").assertIsDisplayed()
+        composeActivityRule.onNodeWithTag("settings_lazy_column").assertIsDisplayed()
+        composeActivityRule.onAllNodesWithText("Settings").onFirst().assertIsDisplayed()
 
         // Navigate to Pro from Settings button (still reachable with 5 tabs)
         composeActivityRule.onNodeWithTag("settings_pro_button").performClick()
@@ -87,6 +90,8 @@ class MainNavigationAndSettingsResumeTest {
         composeActivityRule.onNodeWithTag("nav_tab_dashboard").performClick()
         composeActivityRule.waitForIdle()
         composeActivityRule.onNodeWithText("ZeroX BOOST").assertIsDisplayed()
+        composeActivityRule.onNodeWithTag("dashboard_menu_button").assertIsDisplayed()
+        composeActivityRule.onNodeWithText("GO PRO").assertDoesNotExist()
     }
 
     @Test

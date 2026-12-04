@@ -14,6 +14,7 @@ import kotlin.math.abs
 data class NetworkStats(
     val isConnected: Boolean = false,
     val connectionType: String = "Disconnected",
+    val wifiBandLabel: String? = null, // e.g., "5 GHz", "2.4 GHz", "6 GHz" when reported by OS
     val pingMs: Int = -1, // Gateway Connection Latency (8.8.8.8:53)
     val secondaryPingMs: Int = -1, // Secondary Test Endpoint Latency (1.1.1.1:53)
     val minPingMs: Int = -1,
@@ -60,6 +61,7 @@ object NetworkMonitor {
             return NetworkStats(
                 isConnected = false,
                 connectionType = "Offline",
+                wifiBandLabel = null,
                 pingMs = -1,
                 signalQuality = "None",
                 stabilityRating = "No Internet"
@@ -74,10 +76,30 @@ object NetworkMonitor {
             else -> "Connected"
         }
 
+        val wifiBand = if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+        ) {
+            try {
+                val info = caps.transportInfo as? android.net.wifi.WifiInfo
+                val freq = info?.frequency ?: -1
+                when {
+                    freq in 2400..2500 -> "2.4 GHz"
+                    freq in 4900..5900 -> "5 GHz"
+                    freq in 5925..7125 -> "6 GHz"
+                    else -> null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+
         val signal = when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
                 val downstreamKbps = caps.linkDownstreamBandwidthKbps
-                if (downstreamKbps > 0) "Wi-Fi (Link est. ${downstreamKbps / 1000} Mbps)" else "Wi-Fi Connected"
+                val bandPart = if (wifiBand != null) " $wifiBand" else ""
+                if (downstreamKbps > 0) "Wi-Fi$bandPart (Link est. ${downstreamKbps / 1000} Mbps)" else "Wi-Fi$bandPart Connected"
             }
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular Data Active"
             else -> "Standard"
@@ -89,6 +111,7 @@ object NetworkMonitor {
         return NetworkStats(
             isConnected = isConnected,
             connectionType = type,
+            wifiBandLabel = wifiBand,
             signalQuality = signal,
             stabilityRating = if (isConnected) "Idle" else "Offline",
             linkDownstreamEstMbps = linkDownEst,

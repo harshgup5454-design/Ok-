@@ -126,6 +126,102 @@ object SmartGamingManager {
         }
     }
 
+    private fun buildProfileTelemetryBreakdown(
+        profileDef: OptimizationProfile,
+        applyResult: ProfileApplyResult,
+        intervalMs: Long
+    ): Triple<List<String>, List<String>, List<String>> {
+        val applied = mutableListOf<String>()
+        val skipped = mutableListOf<String>()
+        val missingPerms = mutableListOf<String>()
+
+        val missingWrite = applyResult.missingPermissions.contains("android.permission.WRITE_SETTINGS")
+        if (missingWrite) {
+            missingPerms.add("Modify System Settings (for brightness, screen timeout & rotation)")
+            skipped.add("Display brightness, screen timeout & auto-rotate skipped (permission missing)")
+        } else {
+            if (applyResult.brightnessApplied) {
+                applied.add(
+                    if (profileDef.targetBrightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) {
+                        "Display brightness set to Automatic"
+                    } else {
+                        "Display brightness locked at ${(profileDef.targetBrightnessLevel * 100) / 255}% Manual"
+                    }
+                )
+            } else {
+                skipped.add("Display brightness skipped (system write declined)")
+            }
+            if (applyResult.timeoutApplied) {
+                applied.add("Screen timeout set to ${profileDef.targetTimeoutMs / 60000} min")
+            } else {
+                skipped.add("Screen timeout skipped (system write declined)")
+            }
+            if (applyResult.autoRotateApplied) {
+                applied.add(if (profileDef.targetAutoRotate == 0) "Auto-rotate locked" else "Auto-rotate enabled")
+            } else {
+                skipped.add("Auto-rotate skipped (system write declined)")
+            }
+        }
+
+        val missingDnd = applyResult.missingPermissions.contains("android.permission.ACCESS_NOTIFICATION_POLICY")
+        if (missingDnd) {
+            missingPerms.add("Do Not Disturb Access (to mute mid-game call rings)")
+            skipped.add("Do Not Disturb filter skipped (Notification Policy access missing)")
+        } else if (applyResult.dndApplied) {
+            applied.add("Do Not Disturb policy applied")
+        } else {
+            skipped.add("Do Not Disturb policy failed to apply")
+        }
+
+        if (profileDef.enableWifiLock) {
+            if (applyResult.wifiLockHeld) {
+                applied.add("Wi-Fi Low-Latency lock acquired")
+            } else {
+                skipped.add("Wi-Fi Low-Latency lock unavailable (not held by system)")
+            }
+        } else {
+            applied.add("Standard Wi-Fi power profile maintained")
+        }
+
+        applied.add("Thermal & battery telemetry monitoring (${intervalMs / 1000}s cadence)")
+        skipped.add("In-game graphics, sensitivity & FPS caps: Read-only (OS sandbox)")
+        return Triple(applied, skipped, missingPerms)
+    }
+
+    suspend fun switchActiveProfile(
+        context: Context,
+        profileType: ProfileType,
+        database: GameBoostDatabase,
+        onPermissionRequired: (String) -> Unit = {}
+    ): ProfileApplyResult {
+        val profileDef = DeviceControlEngine.getProfileDefinition(profileType)
+        val applyResult = DeviceControlEngine.applyProfileDetailed(context, profileType, database, onPermissionRequired)
+        val intervalMs = getIntervalForProfile(profileType)
+        val (applied, skipped, missingPerms) = buildProfileTelemetryBreakdown(profileDef, applyResult, intervalMs)
+
+        _autopilotState.update { current ->
+            val modePrefix = if (current.isSessionActive) {
+                if (current.wasAutoDetected) "Active (Auto-Detected)" else "Active (Manual)"
+            } else {
+                "Overlay Applied"
+            }
+            val issueNote = when {
+                missingPerms.isNotEmpty() -> " Missing permissions for some system settings."
+                applyResult.failedOperations.isNotEmpty() -> " Partial apply (${applyResult.failedOperations.joinToString(", ")} failed)."
+                else -> ""
+            }
+            current.copy(
+                activeProfile = profileType,
+                monitoringIntervalMs = intervalMs,
+                appliedSettings = applied,
+                skippedSettings = skipped,
+                missingPermissions = missingPerms,
+                lastSessionSummary = "$modePrefix: ${profileType.autopilotTitle} loaded for ${current.targetGameTitle}.$issueNote"
+            )
+        }
+        return applyResult
+    }
+
     suspend fun startSmartGamingSession(
         context: Context,
         profileType: ProfileType,
@@ -136,50 +232,17 @@ object SmartGamingManager {
         if (_autopilotState.value.isSessionActive) return true
 
         val profileDef = DeviceControlEngine.getProfileDefinition(profileType)
-        val success = DeviceControlEngine.applyProfile(context, profileType, database, onPermissionRequired)
+        val applyResult = DeviceControlEngine.applyProfileDetailed(context, profileType, database, onPermissionRequired)
         val stats = DeviceMonitor.getDeviceStats(context)
         val protection = GamingProtectionEngine.evaluate(stats, 0)
-        val missingPerms = mutableListOf<String>()
-        val applied = mutableListOf<String>()
-        val skipped = mutableListOf<String>()
-
-        val canWrite = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.System.canWrite(context) else true
-        } catch (_: Exception) { false }
-        if (canWrite) {
-            applied.add(
-                if (profileDef.targetBrightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) {
-                    "Display brightness set to Automatic"
-                } else {
-                    "Display brightness locked at ${(profileDef.targetBrightnessLevel * 100) / 255}% Manual"
-                }
-            )
-            applied.add("Screen timeout set to ${profileDef.targetTimeoutMs / 60000} min")
-            applied.add(if (profileDef.targetAutoRotate == 0) "Auto-rotate locked" else "Auto-rotate enabled")
-        } else {
-            missingPerms.add("Modify System Settings (for brightness, screen timeout & rotation)")
-            skipped.add("Display brightness, screen timeout & auto-rotate skipped (permission missing)")
-        }
-
-        val canDnd = try {
-            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) notificationManager?.isNotificationPolicyAccessGranted == true else true
-        } catch (_: Exception) { false }
-        if (canDnd) {
-            applied.add("Do Not Disturb policy applied")
-        } else {
-            missingPerms.add("Do Not Disturb Access (to mute mid-game call rings)")
-            skipped.add("Do Not Disturb filter skipped (Notification Policy access missing)")
-        }
-
-        if (profileDef.enableWifiLock) {
-            applied.add("Wi-Fi Low-Latency lock acquired")
-        } else {
-            applied.add("Standard Wi-Fi power profile maintained")
-        }
         val intervalMs = getIntervalForProfile(profileType)
-        applied.add("Thermal & battery telemetry monitoring (${intervalMs / 1000}s cadence)")
-        skipped.add("In-game graphics, sensitivity & FPS caps: Read-only (OS sandbox)")
+        val (applied, skipped, missingPerms) = buildProfileTelemetryBreakdown(profileDef, applyResult, intervalMs)
+
+        val issueNote = when {
+            missingPerms.isNotEmpty() -> " Partial permissions — review Permission Center."
+            applyResult.failedOperations.isNotEmpty() -> " Some system writes declined (${applyResult.failedOperations.joinToString(", ")})."
+            else -> ""
+        }
 
         _autopilotState.update { current ->
             current.copy(
@@ -199,10 +262,10 @@ object SmartGamingManager {
                 ramAvailableGb = stats.availableMemoryGb,
                 batteryLevel = stats.batteryLevelPercent,
                 protectionStatus = protection,
-                lastSessionSummary = "Active (${if (wasAutoDetected) "Auto-Detected" else "Manual"}): ${profileType.autopilotTitle} loaded for ${current.targetGameTitle}."
+                lastSessionSummary = "Active (${if (wasAutoDetected) "Auto-Detected" else "Manual"}): ${profileType.autopilotTitle} loaded for ${current.targetGameTitle}.$issueNote"
             )
         }
-        return success
+        return applyResult.allAuthorizedApplied
     }
 
     suspend fun stopSmartGamingSession(
@@ -211,6 +274,7 @@ object SmartGamingManager {
     ) {
         if (!_autopilotState.value.isSessionActive) return
         com.example.service.GamingOverlayService.stopAutoStartedOverlay(context)
+        QuickBoostEngine.restoreIfActive(context)
         val restoreResult = DeviceControlEngine.restoreOriginalSettingsDetailed(context, database)
         val duration = if (_autopilotState.value.sessionStartTimeMs > 0L) {
             ((System.currentTimeMillis() - _autopilotState.value.sessionStartTimeMs) / 1000L).toInt()

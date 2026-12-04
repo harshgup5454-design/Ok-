@@ -119,6 +119,11 @@ class PermissionFlowTest {
             PermissionStatus.NOT_GRANTED,
             audit.items.first { it.type == AppPermissionType.WRITE_SETTINGS }.status
         )
+        val batteryItem = audit.items.first { it.type == AppPermissionType.BATTERY_OPTIMIZATION }
+        assertFalse(batteryItem.isRequiredForOverlay)
+        assertFalse(batteryItem.isRuntimePermission)
+        val batteryIntents = PermissionManager.buildSettingsIntents(ctx, AppPermissionType.BATTERY_OPTIMIZATION)
+        assertTrue(batteryIntents.any { it.action == Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS })
 
         // Explain rationale dialog appears before opening Android Settings for Modify System Settings (not granted)
         composeActivityRule.onNodeWithTag("permission_setup_list")

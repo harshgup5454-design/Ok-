@@ -5,20 +5,33 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -31,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -39,9 +54,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ads.GoogleAdMobManager
 import com.example.billing.GooglePlayBillingManager
+import com.example.companion.GamingCompanionNotifier
+import com.example.companion.GamingCompanionPreferences
+import com.example.companion.GamingCompanionScheduler
 import com.example.data.*
 import com.example.service.GamingOverlayService
 import com.example.ui.components.GamingSidebarContainer
+import com.example.ui.components.rememberReducedMotionEnabled
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.viewmodel.GameBoostViewModel
@@ -69,12 +88,14 @@ sealed class Screen(
     object PermissionCenter : Screen("permission_center", "Permissions", Icons.Default.Security)
     object GamingSession : Screen("gaming_session", "Session", Icons.Default.FlashOn)
     object About : Screen("about", "About", Icons.Default.Info)
-    object HelpFaq : Screen("help_faq", "Help", Icons.Default.HelpOutline)
+    object HelpFaq : Screen("help_faq", "Help", Icons.AutoMirrored.Filled.HelpOutline)
+    object Profile : Screen("profile", "Profile", Icons.Default.Person)
 }
 
 class MainActivity : ComponentActivity() {
     private val pendingRouteState = mutableStateOf<String?>(null)
     private val pendingAimTabState = mutableIntStateOf(0)
+    private val pendingCompanionAckState = mutableStateOf(false)
 
     private fun handleDeepLinkIntent(intent: Intent?) {
         val target = intent?.getStringExtra(GamingOverlayService.EXTRA_TARGET_ROUTE)
@@ -83,12 +104,29 @@ class MainActivity : ComponentActivity() {
             pendingRouteState.value = target
             intent.removeExtra(GamingOverlayService.EXTRA_TARGET_ROUTE)
         }
+        if (intent?.getBooleanExtra(GamingCompanionNotifier.EXTRA_COMPANION_OPENED, false) == true) {
+            pendingCompanionAckState.value = true
+            intent.removeExtra(GamingCompanionNotifier.EXTRA_COMPANION_OPENED)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleDeepLinkIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            val before = GamingCompanionPreferences.getSettings(applicationContext)
+            val companion = if (before.awaitingInteractionAck || before.ignoredStreakCount > 0) {
+                GamingCompanionPreferences.recordUserInteraction(applicationContext)
+            } else {
+                before
+            }
+            GamingCompanionScheduler.syncAllSchedules(applicationContext, companion)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,7 +141,7 @@ class MainActivity : ComponentActivity() {
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val pendingRoute by pendingRouteState
                 val pendingAimTab by pendingAimTabState
-                var showSplash by remember {
+                var showSplash by rememberSaveable {
                     mutableStateOf(!isRunningUnderRobolectric() && pendingRouteState.value == null)
                 }
                 var isOnboardingCompleted by remember {
@@ -113,9 +151,20 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     GooglePlayBillingManager.initialize(applicationContext)
                     GoogleAdMobManager.startConsentAndSdkFlow(this@MainActivity)
+                    GamingCompanionNotifier.ensureNotificationChannels(applicationContext)
+                    val companionSettings = GamingCompanionPreferences.getSettings(applicationContext)
+                    GamingCompanionScheduler.syncAllSchedules(applicationContext, companionSettings)
                     viewModel.refreshStats(applicationContext)
                     viewModel.syncInstalledGameStatuses(applicationContext)
                     viewModel.refreshDeviceControlData(applicationContext)
+                }
+
+                val pendingCompanionAck by pendingCompanionAckState
+                LaunchedEffect(pendingCompanionAck) {
+                    if (pendingCompanionAck) {
+                        pendingCompanionAckState.value = false
+                        GamingCompanionPreferences.recordUserInteraction(applicationContext)
+                    }
                 }
 
                 LaunchedEffect(pendingRoute, isOnboardingCompleted) {
@@ -220,12 +269,21 @@ class MainActivity : ComponentActivity() {
                 val autopilotState by viewModel.autopilotState.collectAsState()
                 val backgroundApps by viewModel.backgroundApps.collectAsState()
                 val protectionStatus by viewModel.protectionStatus.collectAsState()
+                val cpuTelemetry by viewModel.cpuTelemetry.collectAsState()
+                val deviceHealthReport by viewModel.deviceHealthReport.collectAsState()
                 val overlayConfig by viewModel.overlayConfig.collectAsState()
                 val sessionLaunchPrompt by viewModel.sessionLaunchPrompt.collectAsState()
                 val entitlement by MembershipManager.entitlement.collectAsState()
 
                 LaunchedEffect(Unit) {
                     viewModel.refreshUsageAccessStatus(applicationContext)
+                }
+
+                LaunchedEffect(isBenchmarking, autopilotState.isSessionActive, isLabRunning) {
+                    DeviceControlEngine.applySustainedPerformanceMode(
+                        this@MainActivity,
+                        isBenchmarking || autopilotState.isSessionActive || isLabRunning
+                    )
                 }
 
                 val activeProfileShort = when (autopilotState.activeProfile) {
@@ -237,7 +295,9 @@ class MainActivity : ComponentActivity() {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (!isOnboardingCompleted) {
                         PermissionSetupScreen(
-                            onFinishSetup = { isOnboardingCompleted = true },
+                            onFinishSetup = {
+                                isOnboardingCompleted = true
+                            },
                             isOnboardingMode = true
                         )
                     } else {
@@ -283,95 +343,180 @@ class MainActivity : ComponentActivity() {
                                 viewModel.updateOverlayConfig(applicationContext) {
                                     it.copy(accentTheme = accent, panelOpacity = opacity, defaultCompactMode = compact)
                                 }
+                            },
+                            onUpdateOverlayConfig = { transform ->
+                                viewModel.updateOverlayConfig(applicationContext, transform)
                             }
                         ) {
-                            Scaffold(
-                                modifier = Modifier.fillMaxSize(),
-                                containerColor = DarkBackground,
-                                bottomBar = {
-                                    Column {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(1.dp)
-                                                .background(
-                                                    Brush.horizontalGradient(
-                                                        listOf(
-                                                            Color.Transparent,
-                                                            ZeroXAccent.copy(alpha = 0.55f),
-                                                            DarkSurfaceBorderBright,
-                                                            ZeroXAccent.copy(alpha = 0.35f),
-                                                            Color.Transparent
-                                                        )
-                                                    )
-                                                )
-                                        )
-                                        NavigationBar(
-                                            containerColor = Color(0xFF08090D),
-                                            contentColor = ZeroXAccentBright,
-                                            tonalElevation = 0.dp
-                                        ) {
-                                            val navBackStackEntry by navController.currentBackStackEntryAsState()
-                                            val currentRoute = navBackStackEntry?.destination?.route
+                            val navBackStackEntry by navController.currentBackStackEntryAsState()
+                            val currentRoute = navBackStackEntry?.destination?.route
 
-                                            bottomBarItems.forEach { screen ->
-                                                val isSelected = currentRoute == screen.route
-                                                NavigationBarItem(
-                                                    modifier = Modifier.testTag("nav_tab_${screen.route}"),
-                                                    icon = {
-                                                        Icon(
-                                                            imageVector = if (isSelected) screen.selectedIcon else screen.icon,
-                                                            contentDescription = screen.title
+                            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                val useNavRail = maxWidth >= 600.dp
+
+                                Scaffold(
+                                    modifier = Modifier.fillMaxSize(),
+                                    containerColor = CanvasMidnight,
+                                    bottomBar = {
+                                        if (!useNavRail) {
+                                            Column(modifier = Modifier.background(CanvasMidnightDeep)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(1.dp)
+                                                        .background(
+                                                            Brush.horizontalGradient(
+                                                                colors = listOf(
+                                                                    SurfaceTitaniumBorder.copy(alpha = 0.25f),
+                                                                    ZeroXAccentBright.copy(alpha = 0.72f),
+                                                                    MetallicSilver.copy(alpha = 0.55f),
+                                                                    ZeroXAccentBright.copy(alpha = 0.72f),
+                                                                    SurfaceTitaniumBorder.copy(alpha = 0.25f)
+                                                                )
+                                                            )
                                                         )
-                                                    },
-                                                    label = {
-                                                        Text(
-                                                            text = screen.title,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    },
-                                                    selected = isSelected,
-                                                    onClick = {
-                                                        if (currentRoute != screen.route) {
-                                                            navController.navigate(screen.route) {
-                                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                                    saveState = true
-                                                                }
-                                                                launchSingleTop = true
-                                                                restoreState = true
-                                                            }
-                                                        }
-                                                    },
-                                                    colors = NavigationBarItemDefaults.colors(
-                                                        selectedIconColor = ZeroXAccentBright,
-                                                        selectedTextColor = TextPrimary,
-                                                        unselectedIconColor = TextMuted,
-                                                        unselectedTextColor = TextMuted,
-                                                        indicatorColor = ZeroXAccent.copy(alpha = 0.18f)
-                                                    )
                                                 )
+                                                NavigationBar(
+                                                    containerColor = CanvasMidnightDeep,
+                                                    contentColor = ZeroXAccentBright,
+                                                    tonalElevation = 0.dp,
+                                                    windowInsets = NavigationBarDefaults.windowInsets
+                                                ) {
+                                                    bottomBarItems.forEach { screen ->
+                                                        val isSelected = currentRoute == screen.route
+                                                        NavigationBarItem(
+                                                            modifier = Modifier.testTag("nav_tab_${screen.route}"),
+                                                            icon = {
+                                                                Icon(
+                                                                    imageVector = if (isSelected) screen.selectedIcon else screen.icon,
+                                                                    contentDescription = screen.title
+                                                                )
+                                                            },
+                                                            label = {
+                                                                Text(
+                                                                    text = screen.title,
+                                                                    fontSize = 10.5.sp,
+                                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            },
+                                                            selected = isSelected,
+                                                            onClick = {
+                                                                if (currentRoute != screen.route) {
+                                                                    navController.navigate(screen.route) {
+                                                                        popUpTo(navController.graph.findStartDestination().id) {
+                                                                            saveState = true
+                                                                        }
+                                                                        launchSingleTop = true
+                                                                        restoreState = true
+                                                                    }
+                                                                }
+                                                            },
+                                                            colors = NavigationBarItemDefaults.colors(
+                                                                selectedIconColor = ZeroXAccentBright,
+                                                                selectedTextColor = TextPrimary,
+                                                                unselectedIconColor = TextMuted,
+                                                                unselectedTextColor = TextMuted,
+                                                                indicatorColor = ZeroXAccent.copy(alpha = 0.20f)
+                                                            )
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            ) { innerPadding ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(DarkBackground)
-                                        .padding(innerPadding),
-                                    contentAlignment = Alignment.TopCenter
-                                ) {
-                                    NavHost(
-                                        navController = navController,
-                                        startDestination = Screen.Dashboard.route,
+                                ) { innerPadding ->
+                                    val reducedMotion = rememberReducedMotionEnabled()
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .widthIn(max = 720.dp)
+                                            .background(CanvasMidnight)
+                                            .padding(innerPadding)
                                     ) {
+                                        if (useNavRail) {
+                                            NavigationRail(
+                                                containerColor = CanvasMidnightDeep,
+                                                contentColor = ZeroXAccentBright
+                                            ) {
+                                                bottomBarItems.forEach { screen ->
+                                                    val isSelected = currentRoute == screen.route
+                                                    NavigationRailItem(
+                                                        modifier = Modifier.testTag("nav_tab_${screen.route}"),
+                                                        icon = {
+                                                            Icon(
+                                                                imageVector = if (isSelected) screen.selectedIcon else screen.icon,
+                                                                contentDescription = screen.title
+                                                            )
+                                                        },
+                                                        label = {
+                                                            Text(
+                                                                text = screen.title,
+                                                                fontSize = 10.5.sp,
+                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                                maxLines = 1
+                                                            )
+                                                        },
+                                                        selected = isSelected,
+                                                        onClick = {
+                                                            if (currentRoute != screen.route) {
+                                                                navController.navigate(screen.route) {
+                                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                                        saveState = true
+                                                                    }
+                                                                    launchSingleTop = true
+                                                                    restoreState = true
+                                                                }
+                                                            }
+                                                        },
+                                                        colors = NavigationRailItemDefaults.colors(
+                                                            selectedIconColor = ZeroXAccentBright,
+                                                            selectedTextColor = TextPrimary,
+                                                            unselectedIconColor = TextMuted,
+                                                            unselectedTextColor = TextMuted,
+                                                            indicatorColor = ZeroXAccent.copy(alpha = 0.20f)
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .width(1.dp)
+                                                    .background(SurfaceTitaniumBorder)
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight(),
+                                            contentAlignment = Alignment.TopCenter
+                                        ) {
+                                            NavHost(
+                                                navController = navController,
+                                                startDestination = Screen.Dashboard.route,
+                                                enterTransition = {
+                                                    if (reducedMotion) EnterTransition.None
+                                                    else fadeIn(animationSpec = tween(200)) +
+                                                        slideInVertically(animationSpec = tween(200)) { (it * 0.03f).toInt() }
+                                                },
+                                                exitTransition = {
+                                                    if (reducedMotion) ExitTransition.None
+                                                    else fadeOut(animationSpec = tween(150))
+                                                },
+                                                popEnterTransition = {
+                                                    if (reducedMotion) EnterTransition.None
+                                                    else fadeIn(animationSpec = tween(200))
+                                                },
+                                                popExitTransition = {
+                                                    if (reducedMotion) ExitTransition.None
+                                                    else fadeOut(animationSpec = tween(150)) +
+                                                        slideOutVertically(animationSpec = tween(150)) { (it * 0.03f).toInt() }
+                                                },
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .widthIn(max = 720.dp)
+                                            ) {
                                     composable(Screen.Dashboard.route) {
                                         DashboardScreen(
                                             stats = deviceStats,
@@ -386,6 +531,8 @@ class MainActivity : ComponentActivity() {
                                             autopilotState = autopilotState,
                                             smartAimControlState = smartAimControlState,
                                             protectionStatus = protectionStatus,
+                                            cpuTelemetry = cpuTelemetry,
+                                            deviceHealthReport = deviceHealthReport,
                                             sessionLaunchPrompt = sessionLaunchPrompt,
                                             isPremium = entitlement.isPremium,
                                             onToggleAutopilot = { enabled ->
@@ -482,6 +629,11 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onNavigateToSessionHud = {
                                                 navController.navigate(Screen.GamingSession.route) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onNavigateToProfile = {
+                                                navController.navigate(Screen.Profile.route) {
                                                     launchSingleTop = true
                                                 }
                                             }
@@ -774,6 +926,29 @@ class MainActivity : ComponentActivity() {
                                                 navController.navigate(Screen.HelpFaq.route) {
                                                     launchSingleTop = true
                                                 }
+                                            },
+                                            onOpenProfile = {
+                                                navController.navigate(Screen.Profile.route) {
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        )
+                                    }
+                                    composable(Screen.Profile.route) {
+                                        ProfileScreen(
+                                            deviceStats = deviceStats,
+                                            activeProfile = autopilotState.activeProfile,
+                                            savedGamesCount = gameProfiles.count { it.isInLibrary },
+                                            recordedSessionsCount = benchmarkSessions.size,
+                                            isPremium = entitlement.isPremium,
+                                            onBackClick = { navController.popBackStack() },
+                                            onOpenPremium = {
+                                                navController.navigate(Screen.Premium.route) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onOpenSettings = {
+                                                navController.popBackStack(Screen.Settings.route, inclusive = false)
                                             }
                                         )
                                     }
@@ -802,7 +977,9 @@ class MainActivity : ComponentActivity() {
                                             }
                                         )
                                     }
-                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

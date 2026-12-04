@@ -123,7 +123,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_THERMAL_THROTTLE)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_THERMAL_THROTTLE}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_THERMAL_THROTTLE}",
                         ruleId = RULE_THERMAL_THROTTLE,
                         title = "OS Thermal Throttling Active",
                         measuredFact = "Android PowerManager currentThermalStatus = ${stats.powerManagerThermalStatus} (Level ${stats.powerManagerThermalStatusCode}).",
@@ -141,7 +141,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_CHARGING_HIGH_TEMP)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_CHARGING_HIGH_TEMP}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_CHARGING_HIGH_TEMP}",
                         ruleId = RULE_CHARGING_HIGH_TEMP,
                         title = "Battery Charging Thermal Accumulation",
                         measuredFact = "Battery temperature measured at ${stats.batteryTemperatureC}°C while device is actively charging.",
@@ -159,7 +159,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_HIGH_BATTERY_TEMP)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_HIGH_BATTERY_TEMP}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_HIGH_BATTERY_TEMP}",
                         ruleId = RULE_HIGH_BATTERY_TEMP,
                         title = "Elevated Battery Temperature",
                         measuredFact = "Battery temperature sensor reading is ${stats.batteryTemperatureC}°C on battery power.",
@@ -177,7 +177,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_HIGH_MEMORY_PRESSURE)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_HIGH_MEMORY_PRESSURE}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_HIGH_MEMORY_PRESSURE}",
                         ruleId = RULE_HIGH_MEMORY_PRESSURE,
                         title = "RAM Headroom Constrained",
                         measuredFact = "System memory usage is at ${stats.memoryUsagePercent}% (${stats.availableMemoryGb} GB free out of ${stats.totalMemoryGb} GB total; system low-mem threshold: ${stats.memoryThresholdGb} GB).",
@@ -195,7 +195,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_LOW_STORAGE)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_LOW_STORAGE}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_LOW_STORAGE}",
                         ruleId = RULE_LOW_STORAGE,
                         title = "Internal Storage Scratch Space Low",
                         measuredFact = "Internal storage is ${stats.storageUsagePercent}% full (${stats.availableStorageGb} GB free out of ${stats.totalStorageGb} GB total).",
@@ -213,7 +213,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_UNSTABLE_NETWORK_JITTER)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_UNSTABLE_NETWORK_JITTER}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_UNSTABLE_NETWORK_JITTER}",
                         ruleId = RULE_UNSTABLE_NETWORK_JITTER,
                         title = "Multiplayer Network Jitter / Packet Loss",
                         measuredFact = "TCP gateway latency test measured jitter of ${netStats.jitterMs}ms, ${netStats.packetLossPercent}% packet loss, and ${netStats.timeoutCount} timeouts (Gateway Ping: ${netStats.pingMs}ms).",
@@ -232,7 +232,7 @@ object PerformanceAdvisorEngine {
                 val tempText = if (stats.batteryTemperatureC > 0f) "${stats.batteryTemperatureC}°C" else "N/A"
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_HIGH_REFRESH_RATE_POWER}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_HIGH_REFRESH_RATE_POWER}",
                         ruleId = RULE_HIGH_REFRESH_RATE_POWER,
                         title = "High Display Refresh Rate Power Tradeoff",
                         measuredFact = "Display panel is operating at ${stats.displayRefreshRate.toInt()} Hz while battery is at ${stats.batteryLevelPercent}% (Battery Temp: $tempText).",
@@ -250,7 +250,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_FPS_UNAVAILABLE_SANDBOX)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_FPS_UNAVAILABLE_SANDBOX}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_FPS_UNAVAILABLE_SANDBOX}",
                         ruleId = RULE_FPS_UNAVAILABLE_SANDBOX,
                         title = "Third-Party Live FPS Sandbox Limitation",
                         measuredFact = "Live frame rate (FPS) measurement for third-party games is marked as Unavailable on standard Android sandbox.",
@@ -268,7 +268,7 @@ object PerformanceAdvisorEngine {
             if (!dismissedRuleIds.contains(RULE_LOW_BATTERY_GAMING)) {
                 list.add(
                     AdvisorRecommendation(
-                        id = "rec_${RULE_LOW_BATTERY_GAMING}_${System.currentTimeMillis()}",
+                        id = "rec_${RULE_LOW_BATTERY_GAMING}",
                         ruleId = RULE_LOW_BATTERY_GAMING,
                         title = "Low Battery Power Throttling Risk",
                         measuredFact = "Battery level is at ${stats.batteryLevelPercent}% on battery power.",

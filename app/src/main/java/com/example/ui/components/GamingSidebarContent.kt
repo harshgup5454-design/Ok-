@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import android.media.AudioManager
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.fadeIn
@@ -15,10 +17,13 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,7 +41,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.ConnectionAlertEngine
+import com.example.data.ConnectionAlertStatus
+import com.example.data.ConnectionStabilityLevel
 import com.example.data.MembershipManager
+import com.example.data.OverlayConfig
+import com.example.data.OverlayPreferences
+import com.example.data.QuickBoostEngine
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -56,6 +67,10 @@ fun GamingSidebarContent(
     thermalHeadroom: Float = -1f,
     pingMs: Int,
     jitterMs: Int = 0,
+    isNetworkConnected: Boolean = true,
+    connectionType: String = "Wi-Fi",
+    wifiBandLabel: String? = null,
+    packetLossPercent: Int = 0,
     refreshRateHz: Float = 60f,
     isCharging: Boolean = false,
     triggerPosition: String = "Center",
@@ -80,6 +95,7 @@ fun GamingSidebarContent(
     aimTrainerStatusHint: String? = null,
     onCancelAimTrainerQueue: (() -> Unit)? = null,
     onPersistAppearance: ((accent: String, opacity: Float, compact: Boolean) -> Unit)? = null,
+    onUpdateOverlayConfig: (((OverlayConfig) -> OverlayConfig) -> Unit)? = null,
     onModeChange: ((isCompact: Boolean) -> Unit)? = null,
     onStopService: (() -> Unit)? = null,
     onDragHandleY: ((Float) -> Unit)? = null,
@@ -98,11 +114,47 @@ fun GamingSidebarContent(
     var handleOffsetY by remember { mutableFloatStateOf(0f) }
     var selectedProfileMode by remember(activeProfileLabel) { mutableStateOf(activeProfileLabel) }
     var showAppearanceMenu by remember { mutableStateOf(false) }
+    var showQuickBoostPanel by remember { mutableStateOf(false) }
+    var showCrosshairPanel by remember { mutableStateOf(false) }
 
     val entitlement by MembershipManager.entitlement.collectAsState()
+    val quickBoostState by QuickBoostEngine.state.collectAsState()
+    val overlayConfig by OverlayPreferences.config.collectAsState()
     var selectedAccent by remember(initialAccentTheme) { mutableStateOf(initialAccentTheme) }
     var overlayAlpha by remember(initialPanelOpacity) { mutableFloatStateOf(initialPanelOpacity) }
     var proThemeHint by remember { mutableStateOf<String?>(null) }
+
+    val applyOverlayConfigUpdate: ((OverlayConfig) -> OverlayConfig) -> Unit = remember(onUpdateOverlayConfig, context) {
+        { transform ->
+            if (onUpdateOverlayConfig != null) {
+                onUpdateOverlayConfig(transform)
+            } else {
+                OverlayPreferences.update(context, transform)
+            }
+        }
+    }
+
+    val hasOverlayPermission = remember(isOpen, showCrosshairPanel, isSystemOverlay) {
+        isSystemOverlay || Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+    }
+
+    val connectionAlert = remember(
+        isNetworkConnected,
+        connectionType,
+        wifiBandLabel,
+        pingMs,
+        jitterMs,
+        packetLossPercent
+    ) {
+        ConnectionAlertEngine.evaluate(
+            isConnected = isNetworkConnected,
+            connectionType = connectionType,
+            wifiBandLabel = wifiBandLabel,
+            pingMs = pingMs,
+            jitterMs = jitterMs,
+            packetLossPercent = packetLossPercent
+        )
+    }
 
     val effectiveAccent = if (selectedAccent != "Cyan" && !entitlement.allowOverlayTheming) {
         "Cyan"
@@ -123,6 +175,43 @@ fun GamingSidebarContent(
                 delay(1000L)
                 localSeconds++
             }
+        }
+    }
+
+    LaunchedEffect(
+        isOpen,
+        showQuickBoostPanel,
+        batteryTemp,
+        batteryLevel,
+        isCharging,
+        thermalStatus,
+        memoryUsage,
+        availMemory,
+        refreshRateHz,
+        pingMs,
+        jitterMs,
+        packetLossPercent,
+        isNetworkConnected,
+        connectionType,
+        wifiBandLabel
+    ) {
+        if (isOpen) {
+            QuickBoostEngine.refreshState(
+                context = context,
+                batteryTempC = batteryTemp,
+                batteryLevelPercent = batteryLevel,
+                isCharging = isCharging,
+                thermalStatus = thermalStatus,
+                memoryUsagePercent = memoryUsage,
+                availableMemoryGb = availMemory,
+                displayRefreshRate = refreshRateHz,
+                pingMs = pingMs,
+                jitterMs = jitterMs,
+                packetLossPercent = packetLossPercent,
+                isNetworkConnected = isNetworkConnected,
+                connectionType = connectionType,
+                wifiBandLabel = wifiBandLabel
+            )
         }
     }
 
@@ -232,7 +321,7 @@ fun GamingSidebarContent(
                         .width(handleWidth.coerceIn(18.dp, 30.dp))
                         .height(80.dp),
                     shape = edgeShape,
-                    color = DarkBackground.copy(alpha = 0.92f),
+                    color = GlassSteel.copy(alpha = 0.94f),
                     border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.85f)),
                     shadowElevation = 10.dp
                 ) {
@@ -253,7 +342,7 @@ fun GamingSidebarContent(
                                 .width(3.dp)
                                 .height(30.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(Brush.verticalGradient(listOf(accentColor, GamingBlue)))
+                                .background(Brush.verticalGradient(listOf(accentColor, ZeroXAccentBright)))
                         )
                     }
                 }
@@ -273,6 +362,7 @@ fun GamingSidebarContent(
                     batteryTemp = batteryTemp,
                     thermalStatus = thermalStatus,
                     pingMs = pingMs,
+                    connectionAlert = connectionAlert,
                     accentColor = accentColor,
                     onExpand = {
                         isCompactMode = false
@@ -317,6 +407,11 @@ fun GamingSidebarContent(
                         onOpenSensitivityCalc = onOpenSensitivityCalc,
                         onRequestAimTrainer = onRequestAimTrainer,
                         onCancelAimTrainerQueue = onCancelAimTrainerQueue,
+                        connectionAlertStatus = connectionAlert,
+                        isLivePingAlertsEnabled = overlayConfig.livePingAlertsEnabled,
+                        onToggleLivePingAlerts = { enabled ->
+                            applyOverlayConfigUpdate { it.copy(livePingAlertsEnabled = enabled) }
+                        },
                         modifier = Modifier
                             .widthIn(min = 216.dp, max = 252.dp)
                             .fillMaxHeight()
@@ -383,6 +478,95 @@ fun GamingSidebarContent(
                             onPersistAppearance?.invoke(selectedAccent, alpha, isCompactMode)
                         },
                         onStopService = onStopService,
+                        showQuickBoostPanel = showQuickBoostPanel,
+                        quickBoostState = quickBoostState,
+                        onToggleQuickBoostPanel = {
+                            val next = !showQuickBoostPanel
+                            showQuickBoostPanel = next
+                            if (next) {
+                                QuickBoostEngine.refreshState(
+                                    context = context,
+                                    batteryTempC = batteryTemp,
+                                    batteryLevelPercent = batteryLevel,
+                                    isCharging = isCharging,
+                                    thermalStatus = thermalStatus,
+                                    memoryUsagePercent = memoryUsage,
+                                    availableMemoryGb = availMemory,
+                                    displayRefreshRate = refreshRateHz,
+                                    pingMs = pingMs,
+                                    jitterMs = jitterMs,
+                                    packetLossPercent = packetLossPercent,
+                                    isNetworkConnected = isNetworkConnected,
+                                    connectionType = connectionType,
+                                    wifiBandLabel = wifiBandLabel
+                                )
+                            }
+                        },
+                        onApplyQuickBoost = { enableDnd, reduceBrightness ->
+                            QuickBoostEngine.applyQuickBoost(
+                                context = context,
+                                enableDnd = enableDnd,
+                                reduceBrightness = reduceBrightness,
+                                batteryTempC = batteryTemp,
+                                batteryLevelPercent = batteryLevel,
+                                isCharging = isCharging,
+                                thermalStatus = thermalStatus,
+                                memoryUsagePercent = memoryUsage,
+                                availableMemoryGb = availMemory,
+                                displayRefreshRate = refreshRateHz,
+                                pingMs = pingMs,
+                                jitterMs = jitterMs,
+                                packetLossPercent = packetLossPercent,
+                                isNetworkConnected = isNetworkConnected,
+                                connectionType = connectionType,
+                                wifiBandLabel = wifiBandLabel
+                            )
+                        },
+                        onApplyQuickBoostWithRotation = { enableDnd, reduceBrightness, lockAutoRotate ->
+                            QuickBoostEngine.applyQuickBoost(
+                                context = context,
+                                enableDnd = enableDnd,
+                                reduceBrightness = reduceBrightness,
+                                lockAutoRotate = lockAutoRotate,
+                                batteryTempC = batteryTemp,
+                                batteryLevelPercent = batteryLevel,
+                                isCharging = isCharging,
+                                thermalStatus = thermalStatus,
+                                memoryUsagePercent = memoryUsage,
+                                availableMemoryGb = availMemory,
+                                displayRefreshRate = refreshRateHz,
+                                pingMs = pingMs,
+                                jitterMs = jitterMs,
+                                packetLossPercent = packetLossPercent,
+                                isNetworkConnected = isNetworkConnected,
+                                connectionType = connectionType,
+                                wifiBandLabel = wifiBandLabel
+                            )
+                        },
+                        onRestoreQuickBoost = {
+                            QuickBoostEngine.restoreQuickBoost(
+                                context = context,
+                                batteryTempC = batteryTemp,
+                                batteryLevelPercent = batteryLevel,
+                                isCharging = isCharging,
+                                thermalStatus = thermalStatus,
+                                memoryUsagePercent = memoryUsage,
+                                availableMemoryGb = availMemory,
+                                displayRefreshRate = refreshRateHz,
+                                pingMs = pingMs,
+                                jitterMs = jitterMs,
+                                packetLossPercent = packetLossPercent,
+                                isNetworkConnected = isNetworkConnected,
+                                connectionType = connectionType,
+                                wifiBandLabel = wifiBandLabel
+                            )
+                        },
+                        overlayConfig = overlayConfig,
+                        showCrosshairPanel = showCrosshairPanel,
+                        isSystemOverlay = isSystemOverlay,
+                        hasOverlayPermission = hasOverlayPermission,
+                        onToggleCrosshairPanel = { showCrosshairPanel = !showCrosshairPanel },
+                        onUpdateOverlayConfig = applyOverlayConfigUpdate,
                         modifier = Modifier
                             .widthIn(min = 198.dp, max = 232.dp)
                             .fillMaxHeight()
@@ -413,15 +597,26 @@ fun GamingSidebarContent(
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
-                                    DeepNavyBg.copy(alpha = (overlayAlpha - 0.04f).coerceAtLeast(0.82f)),
-                                    DarkBackground.copy(alpha = overlayAlpha.coerceAtLeast(0.90f))
+                                    CanvasMidnightDeep.copy(alpha = (overlayAlpha - 0.03f).coerceAtLeast(0.85f)),
+                                    GlassSteel.copy(alpha = overlayAlpha.coerceAtLeast(0.92f))
                                 )
                             )
                         )
                         .tacticalWingFrame(WingSide.RIGHT, accentColor)
                         .testTag("overlay_sidebar_panel")
                 ) {
+                    val portraitListState = rememberLazyListState()
+                    val quickBoostPanelIndex = if (!protectionAlertHeadline.isNullOrBlank()) 6 else 5
+                    LaunchedEffect(showQuickBoostPanel, showCrosshairPanel) {
+                        if (showCrosshairPanel) {
+                            val crosshairIdx = quickBoostPanelIndex + (if (showQuickBoostPanel) 1 else 0)
+                            portraitListState.animateScrollToItem(crosshairIdx)
+                        } else if (showQuickBoostPanel) {
+                            portraitListState.animateScrollToItem(quickBoostPanelIndex)
+                        }
+                    }
                     LazyColumn(
+                        state = portraitListState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)
@@ -439,20 +634,12 @@ fun GamingSidebarContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(accentColor.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.SportsEsports,
-                                            contentDescription = "ZeroX BOOST",
-                                            tint = accentColor,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
+                                    ZeroXLogoMark(
+                                        size = 28.dp,
+                                        accentColor = accentColor,
+                                        containerColor = GlassSteel,
+                                        contentDescriptionText = "ZeroX BOOST"
+                                    )
                                     Column {
                                         Text(
                                             text = "ZeroX BOOST",
@@ -510,8 +697,8 @@ fun GamingSidebarContent(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = DarkSurface.copy(alpha = 0.88f),
-                                border = BorderStroke(1.dp, DarkSurfaceBorder)
+                                color = SurfaceTitanium.copy(alpha = 0.90f),
+                                border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -645,7 +832,7 @@ fun GamingSidebarContent(
                                         label = "Gateway Ping",
                                         value = if (pingMs < 0) "N/A" else "${pingMs}ms",
                                         sub = if (jitterMs > 0) "±${jitterMs}ms Jitter" else "Tap Net",
-                                        tint = if (jitterMs > 25) NeonOrange else NeonPurpleBright
+                                        tint = if (jitterMs > 25) NeonOrange else MetallicSilver
                                     )
                                     SidebarStatTile(
                                         modifier = Modifier.weight(1f),
@@ -656,6 +843,15 @@ fun GamingSidebarContent(
                                         tint = if (batteryLevel < 20) NeonOrange else NeonGreen
                                     )
                                 }
+                                ConnectionAlertPill(
+                                    status = connectionAlert,
+                                    isAutoAlertEnabled = overlayConfig.livePingAlertsEnabled,
+                                    accentColor = accentColor,
+                                    onRefreshPing = onRefreshPing,
+                                    onToggleAutoAlerts = { enabled ->
+                                        applyOverlayConfigUpdate { it.copy(livePingAlertsEnabled = enabled) }
+                                    }
+                                )
                             }
                         }
 
@@ -663,8 +859,8 @@ fun GamingSidebarContent(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = DarkSurface.copy(alpha = 0.88f),
-                                border = BorderStroke(1.dp, DarkSurfaceBorder)
+                                color = SurfaceTitanium.copy(alpha = 0.90f),
+                                border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -693,8 +889,8 @@ fun GamingSidebarContent(
                                                         selectedProfileMode = mode
                                                         onSelectProfile?.invoke(mode)
                                                     },
-                                                color = if (selected) accentColor.copy(alpha = 0.22f) else DarkSurfaceVariant,
-                                                border = BorderStroke(1.dp, if (selected) accentColor else DarkSurfaceBorder),
+                                                color = if (selected) accentColor.copy(alpha = 0.22f) else SurfaceTitaniumVariant,
+                                                border = BorderStroke(1.dp, if (selected) accentColor else SurfaceTitaniumBorder),
                                                 shape = RoundedCornerShape(8.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
@@ -740,7 +936,7 @@ fun GamingSidebarContent(
                                             .testTag("overlay_sensitivity_button"),
                                         icon = Icons.Default.Calculate,
                                         label = "Sensitivity",
-                                        accentColor = NeonPurpleBright,
+                                        accentColor = MetallicSilver,
                                         onClick = { onOpenSensitivityCalc?.invoke() }
                                     )
                                     QuickToolButton(
@@ -750,7 +946,7 @@ fun GamingSidebarContent(
                                             .testTag("overlay_aim_trainer_button"),
                                         icon = Icons.Default.GpsFixed,
                                         label = if (isAimTrainerQueued) "Queued" else "Aim Trainer",
-                                        accentColor = if (isAimTrainerQueued) NeonOrange else NeonRed,
+                                        accentColor = if (isAimTrainerQueued) NeonOrange else ZeroXAccentBright,
                                         onClick = { onRequestAimTrainer?.invoke() }
                                     )
                                 }
@@ -788,20 +984,56 @@ fun GamingSidebarContent(
                                     }
                                 }
 
+                                QuickBoostTriggerButton(
+                                    isExpanded = showQuickBoostPanel,
+                                    hasActiveChanges = quickBoostState.hasActiveReversibleChanges,
+                                    accentColor = accentColor,
+                                    onClick = {
+                                        val next = !showQuickBoostPanel
+                                        showQuickBoostPanel = next
+                                        if (next) {
+                                            QuickBoostEngine.refreshState(
+                                                context = context,
+                                                batteryTempC = batteryTemp,
+                                                batteryLevelPercent = batteryLevel,
+                                                isCharging = isCharging,
+                                                thermalStatus = thermalStatus,
+                                                memoryUsagePercent = memoryUsage,
+                                                availableMemoryGb = availMemory,
+                                                displayRefreshRate = refreshRateHz,
+                                                pingMs = pingMs,
+                                                jitterMs = jitterMs,
+                                                packetLossPercent = packetLossPercent,
+                                                isNetworkConnected = isNetworkConnected,
+                                                connectionType = connectionType,
+                                                wifiBandLabel = wifiBandLabel
+                                            )
+                                        }
+                                    }
+                                )
+
+                                CrosshairAndEdgeTriggerButton(
+                                    isExpanded = showCrosshairPanel,
+                                    isCrosshairActive = overlayConfig.crosshairEnabled,
+                                    isEdgeGuardActive = overlayConfig.edgeTouchGuardEnabled,
+                                    accentColor = accentColor,
+                                    onClick = { showCrosshairPanel = !showCrosshairPanel }
+                                )
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     QuickToolButton(
                                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                        icon = Icons.Default.VolumeUp,
+                                        icon = Icons.AutoMirrored.Filled.VolumeUp,
                                         label = "Vol +",
                                         accentColor = accentColor,
                                         onClick = { adjustMusicVolume(context, AudioManager.ADJUST_RAISE) }
                                     )
                                     QuickToolButton(
                                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                        icon = Icons.Default.VolumeDown,
+                                        icon = Icons.AutoMirrored.Filled.VolumeDown,
                                         label = "Vol -",
                                         accentColor = accentColor,
                                         onClick = { adjustMusicVolume(context, AudioManager.ADJUST_LOWER) }
@@ -849,12 +1081,94 @@ fun GamingSidebarContent(
                             }
                         }
 
+                        if (showQuickBoostPanel) {
+                            item {
+                                QuickBoostPanel(
+                                    state = quickBoostState,
+                                    accentColor = accentColor,
+                                    onApply = { enableDnd, reduceBrightness ->
+                                        QuickBoostEngine.applyQuickBoost(
+                                            context = context,
+                                            enableDnd = enableDnd,
+                                            reduceBrightness = reduceBrightness,
+                                            batteryTempC = batteryTemp,
+                                            batteryLevelPercent = batteryLevel,
+                                            isCharging = isCharging,
+                                            thermalStatus = thermalStatus,
+                                            memoryUsagePercent = memoryUsage,
+                                            availableMemoryGb = availMemory,
+                                            displayRefreshRate = refreshRateHz,
+                                            pingMs = pingMs,
+                                            jitterMs = jitterMs,
+                                            packetLossPercent = packetLossPercent,
+                                            isNetworkConnected = isNetworkConnected,
+                                            connectionType = connectionType,
+                                            wifiBandLabel = wifiBandLabel
+                                        )
+                                    },
+                                    onApplyWithRotation = { enableDnd, reduceBrightness, lockAutoRotate ->
+                                        QuickBoostEngine.applyQuickBoost(
+                                            context = context,
+                                            enableDnd = enableDnd,
+                                            reduceBrightness = reduceBrightness,
+                                            lockAutoRotate = lockAutoRotate,
+                                            batteryTempC = batteryTemp,
+                                            batteryLevelPercent = batteryLevel,
+                                            isCharging = isCharging,
+                                            thermalStatus = thermalStatus,
+                                            memoryUsagePercent = memoryUsage,
+                                            availableMemoryGb = availMemory,
+                                            displayRefreshRate = refreshRateHz,
+                                            pingMs = pingMs,
+                                            jitterMs = jitterMs,
+                                            packetLossPercent = packetLossPercent,
+                                            isNetworkConnected = isNetworkConnected,
+                                            connectionType = connectionType,
+                                            wifiBandLabel = wifiBandLabel
+                                        )
+                                    },
+                                    onRestore = {
+                                        QuickBoostEngine.restoreQuickBoost(
+                                            context = context,
+                                            batteryTempC = batteryTemp,
+                                            batteryLevelPercent = batteryLevel,
+                                            isCharging = isCharging,
+                                            thermalStatus = thermalStatus,
+                                            memoryUsagePercent = memoryUsage,
+                                            availableMemoryGb = availMemory,
+                                            displayRefreshRate = refreshRateHz,
+                                            pingMs = pingMs,
+                                            jitterMs = jitterMs,
+                                            packetLossPercent = packetLossPercent,
+                                            isNetworkConnected = isNetworkConnected,
+                                            connectionType = connectionType,
+                                            wifiBandLabel = wifiBandLabel
+                                        )
+                                    },
+                                    onDismiss = { showQuickBoostPanel = false }
+                                )
+                            }
+                        }
+
+                        if (showCrosshairPanel) {
+                            item {
+                                CrosshairAndEdgePanel(
+                                    config = overlayConfig,
+                                    isSystemOverlay = isSystemOverlay,
+                                    hasOverlayPermission = hasOverlayPermission,
+                                    accentColor = accentColor,
+                                    onUpdateConfig = applyOverlayConfigUpdate,
+                                    onDismiss = { showCrosshairPanel = false }
+                                )
+                            }
+                        }
+
                         if (showAppearanceMenu) {
                             item {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = DarkSurface,
-                                    border = BorderStroke(1.dp, DarkSurfaceBorder)
+                                    color = SurfaceTitanium,
+                                    border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -919,21 +1233,28 @@ fun CompactHudPill(
     batteryTemp: Float,
     thermalStatus: String,
     pingMs: Int,
+    connectionAlert: ConnectionAlertStatus = ConnectionAlertStatus(),
     accentColor: Color,
     onExpand: () -> Unit,
     onClose: () -> Unit
 ) {
+    val alertTint = when (connectionAlert.level) {
+        ConnectionStabilityLevel.SPIKE, ConnectionStabilityLevel.OFFLINE -> ZeroXAccentBright
+        ConnectionStabilityLevel.ELEVATED -> NeonOrange
+        ConnectionStabilityLevel.OPTIMAL -> NeonGreen
+        ConnectionStabilityLevel.UNKNOWN -> NeonPurpleBright
+    }
     Surface(
         modifier = Modifier
-            .width(172.dp)
+            .width(176.dp)
             .padding(top = 12.dp, end = 4.dp)
             .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp))
             .clickable(onClick = onExpand)
             .testTag("overlay_compact_pill"),
-        color = DarkBackground.copy(alpha = 0.94f),
+        color = GlassSteel.copy(alpha = 0.94f),
         shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp, topEnd = 6.dp, bottomEnd = 6.dp),
         shadowElevation = 10.dp,
-        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.72f))
+        border = BorderStroke(1.2.dp, if (connectionAlert.isAlertActive) alertTint.copy(alpha = 0.85f) else accentColor.copy(alpha = 0.72f))
     ) {
         Column(
             modifier = Modifier.padding(8.dp),
@@ -962,7 +1283,7 @@ fun CompactHudPill(
                 }
             }
 
-            HorizontalDivider(color = DarkSurfaceBorder)
+            HorizontalDivider(color = SurfaceTitaniumBorder)
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(text = "Batt Temp", color = TextSecondary, fontSize = 9.5.sp)
@@ -983,13 +1304,45 @@ fun CompactHudPill(
                 )
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = "TCP Ping", color = TextSecondary, fontSize = 9.5.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = if (pingMs < 0) "N/A" else "${pingMs}ms",
-                    style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                    color = NeonPurpleBright
+                    text = connectionAlert.transportLabel.take(12),
+                    color = TextSecondary,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Text(
+                    text = if (pingMs < 0) connectionAlert.latencyLabel else "${pingMs}ms",
+                    style = TelemetryMonoStyle.copy(fontSize = 10.sp),
+                    color = alertTint
+                )
+            }
+
+            if (connectionAlert.isAlertActive) {
+                Surface(
+                    shape = RoundedCornerShape(5.dp),
+                    color = alertTint.copy(alpha = 0.16f),
+                    border = BorderStroke(0.8.dp, alertTint.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("compact_pill_connection_alert")
+                ) {
+                    Text(
+                        text = connectionAlert.alertHeadline,
+                        color = alertTint,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                }
             }
         }
     }
@@ -1007,8 +1360,8 @@ private fun SidebarStatTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = DarkSurface.copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, DarkSurfaceBorder)
+        color = SurfaceTitanium.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, SurfaceTitaniumBorder)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1040,7 +1393,7 @@ fun QuickToolButton(
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
-        color = DarkSurface.copy(alpha = 0.90f),
+        color = SurfaceTitanium.copy(alpha = 0.92f),
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
     ) {
         Column(

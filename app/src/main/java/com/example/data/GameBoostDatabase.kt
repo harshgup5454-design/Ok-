@@ -310,6 +310,12 @@ interface GameSpaceDao {
     @Query("UPDATE advisor_recommendations SET isDismissed = 1 WHERE ruleId = :ruleId")
     suspend fun dismissRecommendationByRuleId(ruleId: String)
 
+    @Query("UPDATE advisor_recommendations SET isDismissed = 0")
+    suspend fun resetDismissedRecommendations()
+
+    @Query("DELETE FROM advisor_recommendations WHERE ruleId = :ruleId AND id != :keepId")
+    suspend fun deleteDuplicateRecommendationsForRule(ruleId: String, keepId: String)
+
     @Query("DELETE FROM advisor_recommendations")
     suspend fun clearAdvisorRecommendations()
 }

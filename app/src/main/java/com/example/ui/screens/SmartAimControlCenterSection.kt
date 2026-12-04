@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -46,8 +48,11 @@ fun SmartAimControlCenterSection(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Master Control Hero Card
         GameBoostHeroCard(
-            accentStart = if (controlState.isMasterEnabled) NeonCyan else GamingBlue,
-            accentEnd = if (controlState.isMasterEnabled) NeonPurple else NeonCyan,
+            accentStart = if (controlState.isMasterEnabled) ZeroXAccentBright else MetallicSilver,
+            accentEnd = if (controlState.isMasterEnabled) ZeroXAccent else SurfaceTitaniumBorderBright,
+            backgroundResId = R.drawable.img_pro_gear_banner,
+            rightAlignedArtwork = true,
+            artworkAspectRatio = 16f / 9f,
             contentPadding = PaddingValues(16.dp)
         ) {
             Row(
@@ -66,16 +71,16 @@ fun SmartAimControlCenterSection(
                             .clip(CircleShape)
                             .background(
                                 if (controlState.isMasterEnabled)
-                                    Brush.linearGradient(listOf(GamingBlue, NeonCyan))
+                                    Brush.linearGradient(listOf(ZeroXAccent, ZeroXAccentBright))
                                 else
-                                    Brush.linearGradient(listOf(DarkSurfaceVariant, DarkSurfaceElevated))
+                                    Brush.linearGradient(listOf(SurfaceTitaniumVariant, SurfaceTitaniumElevated))
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.GpsFixed,
                             contentDescription = null,
-                            tint = if (controlState.isMasterEnabled) Color.Black else TextMuted,
+                            tint = if (controlState.isMasterEnabled) Color.White else TextMuted,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -98,17 +103,17 @@ fun SmartAimControlCenterSection(
                     checked = controlState.isMasterEnabled,
                     onCheckedChange = onMasterSwitchChanged,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.Black,
-                        checkedTrackColor = NeonCyan,
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ZeroXAccent,
                         uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = DarkSurfaceVariant
+                        uncheckedTrackColor = SurfaceTitaniumVariant
                     )
                 )
             }
 
-            HorizontalDivider(color = DarkSurfaceBorder)
+            HorizontalDivider(color = SurfaceTitaniumBorder)
 
-            SectionLabel(text = "Select Aiming Strategy", accentColor = NeonCyan)
+            SectionLabel(text = "Select Aiming Strategy", accentColor = ZeroXAccentBright)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -117,15 +122,15 @@ fun SmartAimControlCenterSection(
                 AimOptimizationMode.values().forEach { mode ->
                     val isSelected = controlState.activeMode == mode
                     val accentColor = when (mode) {
-                        AimOptimizationMode.ACCURACY -> NeonCyan
-                        AimOptimizationMode.FAST_ROTATION -> NeonPurpleBright
+                        AimOptimizationMode.ACCURACY -> ZeroXAccentBright
+                        AimOptimizationMode.FAST_ROTATION -> MetallicSilver
                         AimOptimizationMode.BALANCED -> NeonGreen
                     }
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) accentColor.copy(alpha = 0.16f) else DarkSurfaceElevated,
-                        border = BorderStroke(1.dp, if (isSelected) accentColor else DarkSurfaceBorder),
+                        color = if (isSelected) accentColor.copy(alpha = 0.16f) else SurfaceTitaniumElevated,
+                        border = BorderStroke(1.dp, if (isSelected) accentColor else SurfaceTitaniumBorder),
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
@@ -142,7 +147,7 @@ fun SmartAimControlCenterSection(
                             Icon(
                                 imageVector = when (mode) {
                                     AimOptimizationMode.ACCURACY -> Icons.Default.FilterCenterFocus
-                                    AimOptimizationMode.FAST_ROTATION -> Icons.Default.RotateRight
+                                    AimOptimizationMode.FAST_ROTATION -> Icons.AutoMirrored.Filled.RotateRight
                                     AimOptimizationMode.BALANCED -> Icons.Default.Balance
                                 },
                                 contentDescription = null,
@@ -171,8 +176,8 @@ fun SmartAimControlCenterSection(
 
         // Active Game & Target Preset Card
         GameBoostSurfaceCard(
-            containerColor = DarkSurface,
-            borderColor = DarkSurfaceBorder
+            containerColor = SurfaceTitanium,
+            borderColor = SurfaceTitaniumBorder
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -184,7 +189,7 @@ fun SmartAimControlCenterSection(
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary
                 )
-                StatusPillBadge(text = controlState.selectedGame, color = NeonCyan, showDot = false)
+                StatusPillBadge(text = controlState.selectedGame, color = ZeroXAccentSoft, showDot = false)
             }
 
             Row(
@@ -201,8 +206,8 @@ fun SmartAimControlCenterSection(
                         },
                         label = { Text(game.take(12), fontSize = 10.sp, maxLines = 1) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = NeonCyan.copy(alpha = 0.2f),
-                            selectedLabelColor = NeonCyan
+                            selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f),
+                            selectedLabelColor = ZeroXAccentSoft
                         ),
                         modifier = Modifier.weight(1f)
                     )
@@ -211,27 +216,18 @@ fun SmartAimControlCenterSection(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = DarkSurfaceElevated,
-                border = BorderStroke(1.dp, DarkSurfaceBorder),
+                color = SurfaceTitaniumElevated,
+                border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = "In-Game Configuration Reminder",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = NeonCyan
-                        )
-                    }
+                    Icon(Icons.Default.Info, contentDescription = null, tint = ZeroXAccentSoft, modifier = Modifier.size(16.dp))
                     Text(
-                        text = "To apply ${controlState.activeMode.displayName} inside ${controlState.selectedGame}, open the in-game Settings > Sensitivity and manually match the calculated values. ZeroX Boost never modifies third-party game code or memory.",
+                        text = "Apply ${controlState.activeMode.displayName} values in ${controlState.selectedGame} Settings > Sensitivity.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -241,8 +237,8 @@ fun SmartAimControlCenterSection(
 
         // Hardware Gyroscope & Touch Sensor Card
         GameBoostSurfaceCard(
-            containerColor = DarkSurface,
-            borderColor = DarkSurfaceBorder
+            containerColor = SurfaceTitanium,
+            borderColor = SurfaceTitaniumBorder
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -255,7 +251,7 @@ fun SmartAimControlCenterSection(
                 ) {
                     Icon(Icons.Default.ScreenRotation, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(20.dp))
                     Text(
-                        text = "GYROSCOPE & SENSOR STATUS",
+                        text = "Gyroscope & Sensors",
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
@@ -269,7 +265,7 @@ fun SmartAimControlCenterSection(
                         border = BorderStroke(1.dp, NeonGreen.copy(alpha = 0.45f)),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
                             text = if (gyroState.isCalibrating) "Calibrating..." else "Calibrate",
@@ -313,7 +309,7 @@ fun SmartAimControlCenterSection(
                 }
             } else {
                 Text(
-                    text = "Hardware gyroscope not detected on this hardware profile. Standard thumb drag sensitivity will be utilized.",
+                    text = "No gyroscope on this device (thumb drag used).",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -322,7 +318,7 @@ fun SmartAimControlCenterSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { isDeviceSpecsExpanded = !isDeviceSpecsExpanded }
                     .padding(horizontal = 4.dp),
@@ -330,14 +326,14 @@ fun SmartAimControlCenterSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "View Screen Resolution, Touch & Refresh Rate",
+                    text = "Display & Touch Specs",
                     style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan
+                    color = ZeroXAccentSoft
                 )
                 Icon(
                     imageVector = if (isDeviceSpecsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = null,
-                    tint = NeonCyan,
+                    tint = ZeroXAccentSoft,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -367,8 +363,8 @@ fun SmartAimControlCenterSection(
 
         // Profile Management & Quick Restore
         GameBoostSurfaceCard(
-            containerColor = DarkSurface,
-            borderColor = DarkSurfaceBorder
+            containerColor = SurfaceTitanium,
+            borderColor = SurfaceTitaniumBorder
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -376,7 +372,7 @@ fun SmartAimControlCenterSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "SAVED PROFILES & RESTORATION",
+                    text = "Saved Profiles",
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary,
                     modifier = Modifier.weight(1f)
@@ -385,18 +381,18 @@ fun SmartAimControlCenterSection(
                     OutlinedButton(
                         onClick = onExportProfiles,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, DarkSurfaceBorderBright),
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Export", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                        Text("Export", style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft)
                     }
                     OutlinedButton(
                         onClick = onImportProfiles,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, NeonGreen.copy(alpha = 0.45f)),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Import", style = MaterialTheme.typography.labelSmall, color = NeonGreen)
                     }
@@ -408,15 +404,15 @@ fun SmartAimControlCenterSection(
                     icon = Icons.Default.Tune,
                     title = "No sensitivity profiles saved",
                     description = "Calculate and save a custom profile in the Calculator tab to quickly restore it here.",
-                    accentColor = NeonCyan
+                    accentColor = ZeroXAccentBright
                 )
             } else {
                 savedProfiles.take(4).forEach { profile ->
                     val isCurrent = controlState.activeProfileId == profile.id || controlState.activeProfileName == profile.profileName
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isCurrent) DarkSurfaceElevated else DarkSurfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, if (isCurrent) NeonCyan else DarkSurfaceBorder),
+                        color = if (isCurrent) SurfaceTitaniumElevated else SurfaceTitaniumVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, if (isCurrent) ZeroXAccentBright else SurfaceTitaniumBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
@@ -442,9 +438,9 @@ fun SmartAimControlCenterSection(
                                 )
                             }
                             if (isCurrent) {
-                                StatusPillBadge(text = "ACTIVE", color = NeonCyan, showDot = false)
+                                StatusPillBadge(text = "ACTIVE", color = ZeroXAccentBright, showDot = false)
                             } else {
-                                Text("Restore", style = MaterialTheme.typography.labelMedium, color = NeonCyan)
+                                Text("Restore", style = MaterialTheme.typography.labelMedium, color = ZeroXAccentSoft)
                             }
                         }
                     }
@@ -463,8 +459,8 @@ fun SensorStatBox(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = DarkSurfaceElevated,
-        border = BorderStroke(1.dp, DarkSurfaceBorder),
+        color = SurfaceTitaniumElevated,
+        border = BorderStroke(1.dp, SurfaceTitaniumBorder),
         modifier = modifier
     ) {
         Column(

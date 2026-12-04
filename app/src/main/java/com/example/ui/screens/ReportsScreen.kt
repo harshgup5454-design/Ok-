@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ads.AdManager
 import com.example.ads.AdScreenLocation
 import com.example.ads.AdVisibilityContext
@@ -55,6 +58,7 @@ fun ReportsScreen(
     var graphicsSettings by remember { mutableStateOf("Smooth + Ultra (Shadows OFF)") }
     var selectedFpsSource by remember { mutableStateOf("None (FPS Unavailable)") }
     var userNotes by remember { mutableStateOf("") }
+    var showSessionOptions by remember { mutableStateOf(false) }
 
     var showStopDialog by remember { mutableStateOf(false) }
     var inputAvgFpsText by remember { mutableStateOf("") }
@@ -68,6 +72,7 @@ fun ReportsScreen(
         benchmarkSessions.take(maxHistoryCount)
     }
     var exportedFeedback by remember { mutableStateOf<String?>(null) }
+    var showFpsNote by remember { mutableStateOf(false) }
 
     val sessionSummary = remember(benchmarkSessions) {
         SessionAnalyticsAggregator.summarize(benchmarkSessions)
@@ -84,7 +89,7 @@ fun ReportsScreen(
     )
     val reportsBannerVisibility = nativeAdVisibility.copy(location = AdScreenLocation.REPORTS_BANNER)
     val shouldShowSponsoredCard = !effectiveIsPremium && adManager.canDisplayAds(nativeAdVisibility)
-    val shouldShowReportsBanner = !effectiveIsPremium && adManager.canDisplayAds(reportsBannerVisibility)
+    val shouldShowReportsBanner = adManager.canDisplayAds(reportsBannerVisibility)
 
     val formattedBenchmarkTime = remember(benchmarkSeconds) {
         val mins = benchmarkSeconds / 60
@@ -102,18 +107,20 @@ fun ReportsScreen(
         ) {
             item {
                 GameBoostScreenHeader(
-                    title = "FPS Validation & Telemetry Reports",
-                    subtitle = "Transparent thermal rise, battery drain & observed FPS validation",
+                    title = "Reports",
                     icon = Icons.Default.Assessment,
-                    iconTint = NeonPurpleBright
+                    iconTint = ZeroXAccentBright
                 )
             }
 
-            // Live Benchmark Session Recorder Card
+            // Tactical Live Session Recorder Console
             item {
                 GameBoostHeroCard(
-                    accentStart = if (isBenchmarking) NeonRed else NeonPurple,
-                    accentEnd = NeonCyan
+                    accentStart = ZeroXAccentBright,
+                    accentEnd = ZeroXAccentDeep,
+                    backgroundResId = R.drawable.img_gaming_arena_banner,
+                    rightAlignedArtwork = true,
+                    artworkAspectRatio = 16f / 9f
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -121,129 +128,175 @@ fun ReportsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Timeline,
-                                contentDescription = null,
-                                tint = NeonPurpleBright,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Text(
-                                text = "Telemetry Session Recorder",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ZeroXAccent.copy(alpha = 0.20f),
+                                border = BorderStroke(1.dp, ZeroXAccentBright.copy(alpha = 0.50f)),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Timeline,
+                                        contentDescription = null,
+                                        tint = ZeroXAccentBright,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Live Session",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isBenchmarking) "Recording telemetry" else "Real-time monitor",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
                         }
 
                         if (isBenchmarking) {
                             StatusPillBadge(
-                                text = "RECORDING $formattedBenchmarkTime",
+                                text = "REC $formattedBenchmarkTime",
                                 color = NeonRed
                             )
+                        } else {
+                            OutlinedButton(
+                                onClick = { showSessionOptions = !showSessionOptions },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = GlassSteel.copy(alpha = 0.80f),
+                                    contentColor = if (showSessionOptions) ZeroXAccentSoft else TextSecondary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (showSessionOptions) "Less" else "Config",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
                     if (!isBenchmarking) {
                         OutlinedTextField(
-                            value = sessionLabel,
-                            onValueChange = { sessionLabel = it },
-                            label = { Text("Session Description", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. Test Run A: Playing while charging", fontSize = 12.sp) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NeonCyan,
-                                unfocusedBorderColor = DarkSurfaceBorder,
-                                focusedContainerColor = DarkSurfaceElevated,
-                                unfocusedContainerColor = DarkSurfaceElevated
-                            )
-                        )
-
-                        OutlinedTextField(
                             value = selectedGame,
                             onValueChange = { selectedGame = it },
-                            label = { Text("Target Game Title", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. BGMI / Free Fire MAX / Call of Duty", fontSize = 12.sp) },
+                            label = { Text("Game", fontSize = 12.sp) },
+                            placeholder = { Text("e.g. BGMI / Call of Duty", fontSize = 12.sp) },
+                            leadingIcon = {
+                                Icon(Icons.Default.SportsEsports, contentDescription = null, tint = ZeroXAccentSoft, modifier = Modifier.size(18.dp))
+                            },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("reports_game_title_input"),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NeonCyan,
-                                unfocusedBorderColor = DarkSurfaceBorder,
-                                focusedContainerColor = DarkSurfaceElevated,
-                                unfocusedContainerColor = DarkSurfaceElevated
+                                focusedBorderColor = ZeroXAccentBright,
+                                unfocusedBorderColor = SurfaceTitaniumBorder,
+                                focusedContainerColor = GlassSteel.copy(alpha = 0.88f),
+                                unfocusedContainerColor = GlassSteel.copy(alpha = 0.88f)
                             )
                         )
 
-                        OutlinedTextField(
-                            value = graphicsSettings,
-                            onValueChange = { graphicsSettings = it },
-                            label = { Text("In-Game Graphics Settings", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. Smooth + High Cap + Shadows OFF", fontSize = 12.sp) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NeonCyan,
-                                unfocusedBorderColor = DarkSurfaceBorder,
-                                focusedContainerColor = DarkSurfaceElevated,
-                                unfocusedContainerColor = DarkSurfaceElevated
-                            )
-                        )
-
-                        OutlinedTextField(
-                            value = userNotes,
-                            onValueChange = { userNotes = it },
-                            label = { Text("Environment / Test Notes (Optional)", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. Off-charger, 5GHz Wi-Fi, 27°C room", fontSize = 12.sp) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("reports_notes_input"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NeonCyan,
-                                unfocusedBorderColor = DarkSurfaceBorder,
-                                focusedContainerColor = DarkSurfaceElevated,
-                                unfocusedContainerColor = DarkSurfaceElevated
-                            )
-                        )
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "FPS Measurement Source",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextSecondary
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    "None (FPS Unavailable)" to "Standard / No OEM tool",
-                                    "OEM Game Turbo / Space" to "OEM Tool Active",
-                                    "ADB gfxinfo / Perfetto" to "ADB Profiler"
-                                ).forEach { (sourceKey, label) ->
-                                    FilterChip(
-                                        selected = selectedFpsSource == sourceKey,
-                                        onClick = { selectedFpsSource = sourceKey },
-                                        label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = GamingBlue.copy(alpha = 0.25f),
-                                            selectedLabelColor = NeonCyan
-                                        )
+                        AnimatedVisibility(visible = showSessionOptions) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = sessionLabel,
+                                    onValueChange = { sessionLabel = it },
+                                    label = { Text("Session Label", fontSize = 12.sp) },
+                                    placeholder = { Text("e.g. Test Run A", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = ZeroXAccentBright,
+                                        unfocusedBorderColor = SurfaceTitaniumBorder,
+                                        focusedContainerColor = GlassSteel.copy(alpha = 0.88f),
+                                        unfocusedContainerColor = GlassSteel.copy(alpha = 0.88f)
                                     )
+                                )
+
+                                OutlinedTextField(
+                                    value = graphicsSettings,
+                                    onValueChange = { graphicsSettings = it },
+                                    label = { Text("Graphics Preset", fontSize = 12.sp) },
+                                    placeholder = { Text("e.g. Smooth + High FPS", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = ZeroXAccentBright,
+                                        unfocusedBorderColor = SurfaceTitaniumBorder,
+                                        focusedContainerColor = GlassSteel.copy(alpha = 0.88f),
+                                        unfocusedContainerColor = GlassSteel.copy(alpha = 0.88f)
+                                    )
+                                )
+
+                                OutlinedTextField(
+                                    value = userNotes,
+                                    onValueChange = { userNotes = it },
+                                    label = { Text("Notes (Optional)", fontSize = 12.sp) },
+                                    placeholder = { Text("e.g. Off-charger, Wi-Fi", fontSize = 12.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("reports_notes_input"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = ZeroXAccentBright,
+                                        unfocusedBorderColor = SurfaceTitaniumBorder,
+                                        focusedContainerColor = GlassSteel.copy(alpha = 0.88f),
+                                        unfocusedContainerColor = GlassSteel.copy(alpha = 0.88f)
+                                    )
+                                )
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "FPS Source",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextSecondary
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(
+                                            "None (FPS Unavailable)" to "Standard",
+                                            "OEM Game Turbo / Space" to "OEM Overlay",
+                                            "ADB gfxinfo / Perfetto" to "ADB Profiler"
+                                        ).forEach { (sourceKey, label) ->
+                                            FilterChip(
+                                                selected = selectedFpsSource == sourceKey,
+                                                onClick = { selectedFpsSource = sourceKey },
+                                                label = { Text(label, fontSize = 11.sp, maxLines = 1) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = ZeroXAccent.copy(alpha = 0.25f),
+                                                    selectedLabelColor = ZeroXAccentSoft
+                                                )
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
 
                         PrimaryGradientButton(
-                            text = "Start Live Benchmark Session",
+                            text = "Start Benchmark",
                             icon = Icons.Default.PlayArrow,
                             onClick = {
                                 onStartBenchmark(
@@ -263,14 +316,14 @@ fun ReportsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Sampling hardware telemetry (battery temp, PowerManager status, RAM, TCP latency)...",
+                                text = "Sampling battery temp, thermal status, RAM & latency...",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
 
                             Button(
                                 onClick = { showStopDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonRed.copy(alpha = 0.2f)),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeonRed.copy(alpha = 0.18f)),
                                 border = BorderStroke(1.dp, NeonRed),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -280,7 +333,7 @@ fun ReportsScreen(
                             ) {
                                 Icon(Icons.Default.Stop, contentDescription = null, tint = NeonRed)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = "Finish & Save Benchmark Report", color = NeonRed, fontWeight = FontWeight.Bold)
+                                Text(text = "Stop & Save", color = NeonRed, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -306,7 +359,7 @@ fun ReportsScreen(
             item {
                 GameBoostSurfaceCard(
                     modifier = Modifier.testTag("reports_pro_insights_card"),
-                    borderColor = if (effectiveIsPremium) NeonPurple.copy(alpha = 0.55f) else DarkSurfaceBorder
+                    borderColor = if (effectiveIsPremium) AmberWarning.copy(alpha = 0.50f) else SurfaceTitaniumBorder
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -318,17 +371,17 @@ fun ReportsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.Stars, contentDescription = null, tint = NeonPurpleBright, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Stars, contentDescription = null, tint = AmberWarning, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "Extended History & Pro Report Export",
+                                text = "History & Export",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         StatusPillBadge(
-                            text = if (effectiveIsPremium) "PRO (UP TO 50)" else "FREE (LAST 10)",
-                            color = if (effectiveIsPremium) NeonPurpleBright else TextSecondary,
+                            text = if (effectiveIsPremium) "PRO (50)" else "FREE (10)",
+                            color = if (effectiveIsPremium) AmberWarning else TextSecondary,
                             showDot = false
                         )
                     }
@@ -337,36 +390,59 @@ fun ReportsScreen(
                         val stableCount = visibleSessions.count { !it.throttlingObserved }
                         val stabilityPct = if (visibleSessions.isEmpty()) 100 else ((stableCount * 100f) / visibleSessions.size).toInt()
                         val avgRamFree = if (visibleSessions.isEmpty()) stats.availableMemoryGb else visibleSessions.map { it.avgAvailRamGb }.average().toFloat()
-                        Text(
-                            text = "Showing ${visibleSessions.size} of ${benchmarkSessions.size} saved runs • Thermal Stability Rate: $stabilityPct% • Avg Free RAM: ${String.format(Locale.US, "%.2f", avgRamFree)} GB",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
+                        val peakTempC = visibleSessions.maxOfOrNull { it.peakTempC } ?: stats.batteryTemperatureC
+                        val totalMins = (visibleSessions.sumOf { it.durationSeconds } / 60).coerceAtLeast(0)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HardwareChip(
+                                modifier = Modifier.weight(1f),
+                                label = "RUNS",
+                                value = "${visibleSessions.size}/${benchmarkSessions.size}",
+                                sub = "${totalMins}m logged",
+                                tint = ZeroXAccentSoft
+                            )
+                            HardwareChip(
+                                modifier = Modifier.weight(1f),
+                                label = "STABILITY",
+                                value = "$stabilityPct%",
+                                sub = "${String.format(Locale.US, "%.1f", avgRamFree)} GB RAM",
+                                tint = NeonGreen
+                            )
+                            HardwareChip(
+                                modifier = Modifier.weight(1f),
+                                label = "PEAK TEMP",
+                                value = if (peakTempC > 0f) String.format(Locale.US, "%.1f°C", peakTempC) else "N/A",
+                                sub = "Max recorded",
+                                tint = if (peakTempC >= 41f) NeonRed else AmberWarning
+                            )
+                        }
 
                         Button(
                             onClick = {
                                 val reportText = buildProTelemetryReportSummary(stats, visibleSessions, stabilityPct)
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 clipboard?.setPrimaryClip(ClipData.newPlainText("ZeroX Boost Telemetry Report", reportText))
-                                exportedFeedback = "Copied ${visibleSessions.size}-session telemetry summary to clipboard."
+                                exportedFeedback = "Copied ${visibleSessions.size}-session report."
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .testTag("reports_pro_export_button"),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonPurple),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy Pro Session Report Summary", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Copy Report", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                         if (!exportedFeedback.isNullOrBlank()) {
                             Text(text = exportedFeedback.orEmpty(), color = NeonGreen, fontSize = 11.sp)
                         }
                     } else {
                         Text(
-                            text = "Free shows last 10 runs & temp curves. Pro unlocks 50-run history, stability scoring & clipboard export.",
+                            text = "Free: 10 runs · Pro: 50 runs + clipboard export",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -377,12 +453,12 @@ fun ReportsScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("reports_upgrade_pro_button"),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, NeonPurple.copy(alpha = 0.6f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonPurpleBright)
+                            border = BorderStroke(1.dp, AmberWarning.copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AmberWarning)
                         ) {
                             Icon(Icons.Default.Stars, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Explore ZeroX Boost Pro", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("ZeroX Pro", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -390,7 +466,7 @@ fun ReportsScreen(
 
             // Section Title: Validation History & Comparisons
             item {
-                SectionLabel("Controlled Validation Reports (${visibleSessions.size})", accentColor = NeonCyan)
+                SectionLabel("Sessions (${visibleSessions.size})", accentColor = ZeroXAccentBright)
             }
 
             // Clearly-labelled AdMob Native Sponsored Content
@@ -408,8 +484,8 @@ fun ReportsScreen(
                 item {
                     GameBoostEmptyState(
                         icon = Icons.Default.Timeline,
-                        title = "No Telemetry Sessions Yet",
-                        description = "Start a Live Benchmark Session above to record battery temperature, RAM availability, and PowerManager thermal state over time."
+                        title = "No Sessions Yet",
+                        description = "Start a benchmark session above to log temp, RAM, and thermal status."
                     )
                 }
             } else {
@@ -425,38 +501,51 @@ fun ReportsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Assessment, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                        Text(text = "Device Hardware Baseline", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Assessment, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(18.dp))
+                        Text(text = "Device Baseline", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                     }
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
-                    ReportRow(label = "Device Model", value = stats.deviceModel)
-                    ReportRow(label = "Hardware Chipset", value = stats.cpuModel)
-                    ReportRow(label = "SoC Board", value = stats.cpuBoard)
-                    ReportRow(label = "Display Refresh Rate", value = "${stats.displayRefreshRate.toInt()} Hz")
-                    ReportRow(label = "Thermal Headroom API", value = if (stats.isThermalHeadroomSupported) "${(stats.thermalHeadroom * 100).toInt()}%" else "Unsupported on this device")
-                    ReportRow(label = "PowerManager Thermal Status", value = if (stats.isThermalStatusSupported) "Supported (API 29+)" else "Unsupported (< Android 10)")
-                    ReportRow(label = "Total System RAM", value = "${stats.totalMemoryGb} GB")
-                    ReportRow(label = "Android Version", value = "Android ${stats.androidVersion} (API ${stats.sdkInt})")
+                    ReportRow(label = "Model", value = stats.deviceModel)
+                    ReportRow(label = "Chipset", value = stats.cpuModel)
+                    ReportRow(label = "Board", value = stats.cpuBoard)
+                    ReportRow(label = "Refresh Rate", value = "${stats.displayRefreshRate.toInt()} Hz")
+                    ReportRow(label = "Thermal Headroom", value = if (stats.isThermalHeadroomSupported) "${(stats.thermalHeadroom * 100).toInt()}%" else "Unsupported")
+                    ReportRow(label = "Thermal Status API", value = if (stats.isThermalStatusSupported) "Supported" else "Unsupported")
+                    ReportRow(label = "Total RAM", value = "${stats.totalMemoryGb} GB")
+                    ReportRow(label = "Android", value = "${stats.androidVersion} (API ${stats.sdkInt})")
                 }
             }
 
-            // Transparent FPS Testing Guide Card
+            // Transparent FPS Testing Guide Card (collapsed by default)
             item {
-                GameBoostSurfaceCard(containerColor = DarkSurfaceElevated) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.FactCheck, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                        Text(text = "Scientific FPS Validation Guide", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
+                GameBoostSurfaceCard(containerColor = SurfaceTitanium) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.FactCheck, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                            Text(text = "FPS Validation Note", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(
+                            onClick = { showFpsNote = !showFpsNote },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(if (showFpsNote) "Hide" else "Info", color = ZeroXAccentSoft, fontSize = 12.sp)
+                        }
                     }
-                    Text(
-                        text = "1. Control Test Variables: Use the same phone, game map, graphics settings, room temperature, and test duration.\n" +
-                            "2. Unrooted Android Sandbox: Android isolates other apps' frame buffers. No standard third-party app can read another game's live FPS without root, Shizuku, or ADB.\n" +
-                            "3. Validating Frame Rate: If your phone includes a manufacturer overlay (e.g., Xiaomi Game Turbo, ASUS Armoury Crate, Samsung Game Plugins) or you connect via ADB dumpsys gfxinfo, log those observed numbers above.\n" +
-                            "4. Hardware Correlation: PowerManager thermal throttling status, battery temp rise, and RAM availability show when clock speeds are constrained.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
+                    AnimatedVisibility(visible = showFpsNote) {
+                        Text(
+                            text = "Android sandboxes external game frame buffers without root or ADB. Log observed FPS from OEM overlays above while tracking battery temp and thermal throttling.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                 }
             }
 
@@ -477,13 +566,13 @@ fun ReportsScreen(
     if (showStopDialog) {
         AlertDialog(
             onDismissRequest = { showStopDialog = false },
-            containerColor = DarkSurface,
+            containerColor = SurfaceTitaniumElevated,
             shape = RoundedCornerShape(20.dp),
             title = { Text("Log Final Session Metrics", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "If an OEM game overlay or developer FPS tool was active, enter your observed frame rate below. If not, leave blank to record as 'FPS Unavailable'.",
+                        text = "Enter FPS from your OEM overlay, or leave blank.",
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -493,18 +582,18 @@ fun ReportsScreen(
                         label = { Text("Observed Average FPS (Optional)", fontSize = 11.sp) },
                         placeholder = { Text("e.g. 30.5", fontSize = 11.sp) },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonCyan,
-                            unfocusedBorderColor = DarkSurfaceBorder
+                            focusedBorderColor = ZeroXAccentBright,
+                            unfocusedBorderColor = SurfaceTitaniumBorder
                         )
                     )
                     OutlinedTextField(
                         value = inputMinFpsText,
                         onValueChange = { inputMinFpsText = it },
-                        label = { Text("Observed 1% Low / Min FPS (Optional)", fontSize = 11.sp) },
+                        label = { Text("Min FPS (Optional)", fontSize = 11.sp) },
                         placeholder = { Text("e.g. 24.0", fontSize = 11.sp) },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonCyan,
-                            unfocusedBorderColor = DarkSurfaceBorder
+                            focusedBorderColor = ZeroXAccentBright,
+                            unfocusedBorderColor = SurfaceTitaniumBorder
                         )
                     )
                 }
@@ -519,10 +608,10 @@ fun ReportsScreen(
                         inputAvgFpsText = ""
                         inputMinFpsText = ""
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Save Report", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Save Report", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -544,8 +633,17 @@ fun ReportsScreen(
 
 @Composable
 fun BenchmarkReportCard(report: BenchmarkSessionReport) {
+    val hasTemp = report.startTempC > 0f && report.peakTempC > 0f
+    val deltaTemp = report.peakTempC - report.startTempC
+    val deltaSign = if (deltaTemp >= 0) "+" else ""
+    val tempSummary = if (hasTemp) {
+        "${report.startTempC}°→${report.peakTempC}°C ($deltaSign${String.format(Locale.US, "%.1f", deltaTemp)}°)"
+    } else "N/A"
+    val batDelta = report.endBatteryLevel - report.startBatteryLevel
+
     GameBoostSurfaceCard(
-        borderColor = if (report.throttlingObserved) NeonRed.copy(alpha = 0.4f) else DarkSurfaceBorder
+        borderColor = if (report.throttlingObserved) NeonRed.copy(alpha = 0.45f) else SurfaceTitaniumBorder,
+        hudCornerAccent = if (report.throttlingObserved) NeonRed else NeonGreen
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -555,110 +653,56 @@ fun BenchmarkReportCard(report: BenchmarkSessionReport) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = report.sessionLabel, style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${report.gameTitle} • Settings: ${report.graphicsSettings}",
+                    text = "${report.gameTitle} · ${report.graphicsSettings}",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted
                 )
             }
 
             StatusPillBadge(
-                text = if (report.throttlingObserved) "THROTTLING REPORTED" else "STABLE TELEMETRY",
+                text = if (report.throttlingObserved) "THROTTLED" else "STABLE",
                 color = if (report.throttlingObserved) NeonRed else NeonGreen
             )
         }
 
-        HorizontalDivider(color = DarkSurfaceBorder)
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(text = "Average Measured FPS", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = if (report.measuredAvgFps != null) "${report.measuredAvgFps} FPS" else "Unavailable (Sandbox Protected)",
-                    style = TelemetryMonoStyle.copy(fontSize = 13.sp),
-                    color = if (report.measuredAvgFps != null) NeonCyan else TextMuted
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(text = "1% Low / Min FPS", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = if (report.measuredMinFps != null) "${report.measuredMinFps} FPS" else "Unavailable",
-                    style = TelemetryMonoStyle.copy(fontSize = 13.sp),
-                    color = if (report.measuredMinFps != null) TextPrimary else TextMuted
-                )
-            }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(text = "Calculated Frame-Time", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = if (report.measuredFrameTimeMs != null) "~${report.measuredFrameTimeMs} ms" else "Unavailable",
-                    style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                    color = TextPrimary
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(text = "Display Refresh Rate", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = "${report.displayRefreshRateHz.toInt()} Hz Display",
-                    style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                    color = TextSecondary
-                )
-            }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(text = "Battery Temp Change", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                val hasTemp = report.startTempC > 0f && report.peakTempC > 0f
-                val delta = report.peakTempC - report.startTempC
-                val deltaSign = if (delta >= 0) "+" else ""
-                Text(
-                    text = if (hasTemp) {
-                        "${report.startTempC}°C → ${report.peakTempC}°C ($deltaSign${String.format(Locale.US, "%.1f", delta)}°C)"
-                    } else {
-                        "N/A"
-                    },
-                    style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                    color = if (hasTemp && report.peakTempC >= 41f) NeonRed else TextPrimary
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(text = "Battery Drain", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = "${report.startBatteryLevel}% → ${report.endBatteryLevel}% (${report.endBatteryLevel - report.startBatteryLevel}%)",
-                    style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                    color = TextPrimary
-                )
-            }
-        }
-
-        Column {
-            Text(text = "OS Thermal Status (Start → Peak)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-            Text(
-                text = "${report.startThermalStatus} → ${report.peakThermalStatus}",
-                color = if (report.throttlingObserved) NeonRed else TextPrimary,
-                style = MaterialTheme.typography.labelMedium
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HardwareChip(
+                modifier = Modifier.weight(1f),
+                label = "AVG FPS",
+                value = report.measuredAvgFps?.let { "$it FPS" } ?: "N/A",
+                sub = report.measuredMinFps?.let { "Min $it" } ?: "${report.displayRefreshRateHz.toInt()}Hz Display",
+                tint = if (report.measuredAvgFps != null) ZeroXAccentSoft else TextSecondary
+            )
+            HardwareChip(
+                modifier = Modifier.weight(1f),
+                label = "TEMP",
+                value = if (hasTemp) "${report.peakTempC}°C" else "N/A",
+                sub = if (hasTemp) tempSummary else report.peakThermalStatus,
+                tint = if (hasTemp && report.peakTempC >= 41f) NeonRed else NeonGreen
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(text = "RAM (Min / Avg Free)", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = "${report.minAvailRamGb} GB / ${report.avgAvailRamGb} GB Free",
-                    style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                    color = TextPrimary
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(text = "TCP Gateway Latency", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(
-                    text = if (report.avgPingMs > 0) "Avg ${report.avgPingMs}ms • Jitter ${report.avgJitterMs}ms" else "Not Tested (N/A)",
-                    style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                    color = if (report.avgPingMs > 0) NeonCyan else TextSecondary
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HardwareChip(
+                modifier = Modifier.weight(1f),
+                label = "BATTERY",
+                value = "${report.startBatteryLevel}% → ${report.endBatteryLevel}%",
+                sub = "${if (batDelta >= 0) "+" else ""}$batDelta% · ${report.minAvailRamGb}GB RAM",
+                tint = TextPrimary
+            )
+            HardwareChip(
+                modifier = Modifier.weight(1f),
+                label = "PING",
+                value = if (report.avgPingMs > 0) "${report.avgPingMs} ms" else "N/A",
+                sub = if (report.avgPingMs > 0) "Jitter ${report.avgJitterMs}ms" else report.peakThermalStatus,
+                tint = if (report.avgPingMs > 0) MetallicSilver else TextSecondary
+            )
         }
 
         val comparisonDetails = remember(report) {
@@ -677,7 +721,7 @@ fun BenchmarkReportCard(report: BenchmarkSessionReport) {
                 )
                 StatusPillBadge(
                     text = comparisonDetails.confidenceTag,
-                    color = NeonCyan,
+                    color = MetallicSilver,
                     showDot = false
                 )
             }

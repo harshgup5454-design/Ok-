@@ -210,14 +210,17 @@ class PlayBillingEntitlementTest {
         }
 
         val homeCtx = AdVisibilityContext(location = AdScreenLocation.HOME_DASHBOARD)
-        val reportsCtx = AdVisibilityContext(location = AdScreenLocation.REPORTS_BANNER)
+        val reportsBannerCtx = AdVisibilityContext(location = AdScreenLocation.REPORTS_BANNER)
+        val reportsSponsoredCtx = AdVisibilityContext(location = AdScreenLocation.REPORTS_NATIVE_SPONSORED)
 
-        // Free tier allows eligible Home & Reports ads
+        // Free tier allows eligible Home/Reports banners and Reports sponsored cards
         assertFalse(adManager.isAdFreeEntitled())
+        assertFalse(adManager.isNativeSponsoredSuppressed())
         assertTrue(adManager.canDisplayAds(homeCtx))
-        assertTrue(adManager.canDisplayAds(reportsCtx))
+        assertTrue(adManager.canDisplayAds(reportsBannerCtx))
+        assertTrue(adManager.canDisplayAds(reportsSponsoredCtx))
 
-        // Verified Pro purchase suppresses all ads immediately
+        // Verified Pro purchase hides heavy sponsored cards while keeping lightweight banner ads active
         MembershipManager.applyVerifiedPurchase(
             productId = "gameboost_pro_yearly",
             orderId = "GPA.9999",
@@ -225,14 +228,17 @@ class PlayBillingEntitlementTest {
             isAutoRenewing = true,
             verificationSource = VerificationSource.PLAY_STORE_CLIENT_PRECHECK.displayName
         )
-        assertTrue(adManager.isAdFreeEntitled())
-        assertFalse(adManager.canDisplayAds(homeCtx))
-        assertFalse(adManager.canDisplayAds(reportsCtx))
-
-        // Revoked / refunded / expired subscription re-enables eligible ads cleanly
-        MembershipManager.clearVerifiedEntitlement("Expired")
         assertFalse(adManager.isAdFreeEntitled())
+        assertTrue(adManager.isNativeSponsoredSuppressed())
         assertTrue(adManager.canDisplayAds(homeCtx))
+        assertTrue(adManager.canDisplayAds(reportsBannerCtx))
+        assertFalse(adManager.canDisplayAds(reportsSponsoredCtx))
+
+        // Revoked / refunded / expired subscription re-enables sponsored cards cleanly
+        MembershipManager.clearVerifiedEntitlement("Expired")
+        assertFalse(adManager.isNativeSponsoredSuppressed())
+        assertTrue(adManager.canDisplayAds(homeCtx))
+        assertTrue(adManager.canDisplayAds(reportsSponsoredCtx))
     }
 
     @Test

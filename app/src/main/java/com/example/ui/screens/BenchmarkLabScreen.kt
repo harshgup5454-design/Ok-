@@ -14,11 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ads.*
 import com.example.data.*
 import com.example.ui.components.*
@@ -59,7 +61,7 @@ fun BenchmarkLabScreen(
         isLabRunning = isLabRunning,
         thermalSeverity = thermalSeverity
     )
-    val shouldShowLabBanner = !isPremium && remember(adState, labVisibility) {
+    val shouldShowLabBanner = remember(adState, labVisibility) {
         adManager.canDisplayAds(labVisibility)
     }
 
@@ -83,10 +85,9 @@ fun BenchmarkLabScreen(
 
             item {
                 GameBoostScreenHeader(
-                    title = "BENCHMARK LAB",
-                    subtitle = "Controlled CPU, Memory & Canvas Workloads with Thermal Guard",
+                    title = "Benchmark Lab",
                     icon = Icons.Default.Speed,
-                    iconTint = NeonPurpleBright,
+                    iconTint = ZeroXAccentBright,
                     onBackClick = onBackClick,
                     backButtonTestTag = "benchmark_lab_back_button"
                 )
@@ -94,28 +95,24 @@ fun BenchmarkLabScreen(
 
             // Scientific Integrity Card
             item {
-                GameBoostSurfaceCard(
-                    containerColor = DarkSurfaceElevated,
-                    borderColor = NeonCyan.copy(alpha = 0.28f),
+                GameBoostHeroCard(
+                    accentStart = ZeroXAccentBright,
+                    accentEnd = MetallicSilver,
+                    backgroundResId = R.drawable.img_esports_pro_vip,
+                    rightAlignedArtwork = true,
+                    artworkAspectRatio = 16f / 9f,
                     contentPadding = PaddingValues(14.dp)
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "Scientific Benchmark Integrity",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "Workloads measure ZeroX Boost's internal compute, memory copy, and UI canvas rendering throughput under live OS thermal monitoring. They do not simulate or fabricate external game FPS.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
+                        Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = ZeroXAccentSoft, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "CPU, memory & render stress tests with thermal monitoring.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
                     }
                 }
             }
@@ -124,8 +121,11 @@ fun BenchmarkLabScreen(
             if (isLabRunning) {
                 item {
                     GameBoostHeroCard(
-                        accentStart = NeonPurple,
-                        accentEnd = NeonCyan,
+                        accentStart = ZeroXAccentBright,
+                        accentEnd = MetallicSilver,
+                        backgroundResId = R.drawable.img_esports_pro_vip,
+                        rightAlignedArtwork = true,
+                        artworkAspectRatio = 16f / 9f,
                         contentPadding = PaddingValues(16.dp)
                     ) {
                         Row(
@@ -134,7 +134,7 @@ fun BenchmarkLabScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                StatusPillBadge(text = "WORKLOAD ACTIVE", color = NeonCyan)
+                                StatusPillBadge(text = "WORKLOAD ACTIVE", color = ZeroXAccentBright)
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = activeWorkload,
@@ -147,9 +147,9 @@ fun BenchmarkLabScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NeonRed.copy(alpha = 0.2f)),
                                 border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.45f)),
-                                modifier = Modifier.heightIn(min = 44.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Cancel", color = NeonRed, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text("Cancel", color = NeonRed, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp), fontWeight = FontWeight.SemiBold)
                             }
                         }
 
@@ -159,8 +159,8 @@ fun BenchmarkLabScreen(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp)),
-                            color = NeonCyan,
-                            trackColor = DarkSurfaceBorder
+                            color = ZeroXAccentBright,
+                            trackColor = SurfaceTitaniumBorder
                         )
 
                         Row(
@@ -184,18 +184,13 @@ fun BenchmarkLabScreen(
 
             // Workload Selectors
             item {
-                SectionLabel(text = "Select Benchmark Workload", accentColor = NeonPurpleBright)
+                SectionLabel(text = "Workloads", accentColor = ZeroXAccentBright)
             }
 
             items(WorkloadType.values()) { workload ->
-                val accent = when {
-                    workload.displayName.contains("CPU", ignoreCase = true) -> NeonCyan
-                    workload.displayName.contains("Memory", ignoreCase = true) -> NeonGreen
-                    else -> NeonPurpleBright
-                }
                 GameBoostSurfaceCard(
-                    containerColor = DarkSurface,
-                    borderColor = DarkSurfaceBorder,
+                    containerColor = SurfaceTitanium,
+                    borderColor = SurfaceTitaniumBorder,
                     contentPadding = PaddingValues(14.dp)
                 ) {
                     Row(
@@ -215,23 +210,25 @@ fun BenchmarkLabScreen(
                             onClick = { onRunWorkload(context, workload) },
                             enabled = !isLabRunning,
                             shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (!isLabRunning) ZeroXAccentBright.copy(alpha = 0.50f) else SurfaceTitaniumBorder),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = accent,
-                                disabledContainerColor = DarkSurfaceVariant
+                                containerColor = ZeroXAccent,
+                                disabledContainerColor = SurfaceTitaniumVariant
                             ),
-                            modifier = Modifier.heightIn(min = 44.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
                                 Icons.Default.PlayArrow,
                                 contentDescription = null,
-                                tint = if (!isLabRunning) DarkBackground else TextMuted,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (!isLabRunning) Color.White else TextMuted,
+                                modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 "Run",
-                                color = if (!isLabRunning) DarkBackground else TextMuted,
-                                fontWeight = FontWeight.Bold
+                                color = if (!isLabRunning) Color.White else TextMuted,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -241,12 +238,12 @@ fun BenchmarkLabScreen(
             // History Section Header
             item {
                 SectionLabel(
-                    text = "Benchmark History (${labResults.size})",
-                    accentColor = NeonCyan,
+                    text = "History (${labResults.size})",
+                    accentColor = ZeroXAccentBright,
                     trailingAction = if (labResults.isNotEmpty()) {
                         {
-                            TextButton(onClick = onClearHistory, modifier = Modifier.heightIn(min = 40.dp)) {
-                                Text("Clear History", color = NeonRed, style = MaterialTheme.typography.labelMedium)
+                            TextButton(onClick = onClearHistory, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Clear", color = NeonRed, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     } else null
@@ -257,16 +254,16 @@ fun BenchmarkLabScreen(
                 item {
                     GameBoostEmptyState(
                         icon = Icons.Default.Speed,
-                        title = "No benchmark results recorded yet",
-                        description = "Run a CPU, Memory, or Canvas render workload above to record baseline throughput and thermal delta.",
-                        accentColor = NeonPurpleBright
+                        title = "No Results Yet",
+                        description = "Run a workload above to measure throughput.",
+                        accentColor = ZeroXAccentBright
                     )
                 }
             } else {
                 items(labResults, key = { it.id }) { result ->
                     GameBoostSurfaceCard(
-                        containerColor = DarkSurface,
-                        borderColor = DarkSurfaceBorder,
+                        containerColor = SurfaceTitanium,
+                        borderColor = SurfaceTitaniumBorder,
                         contentPadding = PaddingValues(14.dp)
                     ) {
                         Row(
@@ -274,7 +271,7 @@ fun BenchmarkLabScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = result.workloadType, style = MaterialTheme.typography.titleSmall, color = NeonCyan)
+                            Text(text = result.workloadType, style = MaterialTheme.typography.titleSmall, color = ZeroXAccentSoft)
                             Text(
                                 text = dateFormat.format(Date(result.timestamp)),
                                 style = MaterialTheme.typography.labelSmall,
@@ -288,16 +285,16 @@ fun BenchmarkLabScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (result.workloadType.contains("CPU")) "Throughput: ${String.format(Locale.US, "%.1f", result.scoreOrOpsPerSec / 1000.0)}k ops/s"
-                                else if (result.workloadType.contains("Memory")) "Bandwidth: ${String.format(Locale.US, "%.1f", result.scoreOrOpsPerSec)} MB/s"
-                                else "App Render: ~${String.format(Locale.US, "%.1f", result.scoreOrOpsPerSec)} FPS",
+                                text = if (result.workloadType.contains("CPU")) "${String.format(Locale.US, "%.1f", result.scoreOrOpsPerSec / 1000.0)}k ops/s"
+                                else if (result.workloadType.contains("Memory")) "${String.format(Locale.US, "%.1f", result.scoreOrOpsPerSec)} MB/s"
+                                else "~${String.format(Locale.US, "%.1f", result.scoreOrOpsPerSec)} FPS",
                                 style = TelemetryMonoStyle.copy(fontSize = 13.sp),
                                 color = TextPrimary
                             )
-                            StatusPillBadge(text = "${result.durationMs} ms", color = NeonPurpleBright, showDot = false)
+                            StatusPillBadge(text = "${result.durationMs} ms", color = MetallicSilver, showDot = false)
                         }
 
-                        HorizontalDivider(color = DarkSurfaceBorder)
+                        HorizontalDivider(color = SurfaceTitaniumBorder)
 
                         Text(text = result.detailsSummary, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
@@ -310,7 +307,7 @@ fun BenchmarkLabScreen(
                             } else {
                                 "N/A"
                             }
-                            Text(text = "Battery Temp: $tempLabel", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            Text(text = "Temp: $tempLabel", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                             Text(text = result.deviceModel, style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
                     }

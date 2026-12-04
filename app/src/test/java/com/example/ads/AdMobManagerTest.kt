@@ -110,15 +110,19 @@ class AdMobManagerTest {
         val proManager = DefaultAdManager(isProEntitlementActive = { true }).apply {
             updateStateForTesting { it.copy(canRequestAds = true, isNetworkAvailable = true) }
         }
-        assertTrue(proManager.isAdFreeEntitled())
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.HOME_DASHBOARD)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.REPORTS_BANNER)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.GAME_SPACE)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.TOOLS_HUB)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.AIM_TRAINER)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.BENCHMARK_LAB)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.DEVICE_DIAGNOSTICS)))
-        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.NETWORK_TOOLS)))
+        assertFalse(proManager.isAdFreeEntitled())
+        assertTrue(proManager.isNativeSponsoredSuppressed())
+        // Lightweight banner ads remain eligible for all plans (Free & Pro)
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.HOME_DASHBOARD)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.REPORTS_BANNER)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.GAME_SPACE)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.TOOLS_HUB)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.AIM_TRAINER)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.BENCHMARK_LAB)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.DEVICE_DIAGNOSTICS)))
+        assertTrue(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.NETWORK_TOOLS)))
+        // Heavy sponsored native cards remain suppressed for Pro subscribers
+        assertFalse(proManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.REPORTS_NATIVE_SPONSORED)))
 
         val consentPendingManager = DefaultAdManager(isProEntitlementActive = { false }).apply {
             updateStateForTesting { it.copy(canRequestAds = false, isNetworkAvailable = true) }
@@ -181,16 +185,37 @@ class AdMobManagerTest {
     }
 
     @Test
-    fun testExpandedScreensHideAdsDuringActiveTasksAndProEntitlement() {
-        val onlineFreeManager = DefaultAdManager(isProEntitlementActive = { false }).apply {
+    fun testExpandedScreensShowBannerForProWhenIdleAndHideDuringActiveTasks() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        @Suppress("DEPRECATION")
+        val netInfo = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED,
+            ConnectivityManager.TYPE_WIFI,
+            0,
+            true,
+            android.net.NetworkInfo.State.CONNECTED
+        )
+        Shadows.shadowOf(cm).setActiveNetworkInfo(netInfo)
+        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        Shadows.shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        Shadows.shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+
+        val onlineProManager = object : DefaultAdManager(isProEntitlementActive = { true }) {
+            override fun loadBannerAd(adView: com.google.android.gms.ads.AdView) {
+                recordBannerStatus(AdScreenLocation.TOOLS_HUB, AdLoadStatus.LOADED)
+            }
+        }.apply {
             updateStateForTesting { it.copy(canRequestAds = true, isNetworkAvailable = true, isSdkInitialized = true) }
         }
 
+        val activeGaming = androidx.compose.runtime.mutableStateOf(false)
         composeTestRule.setContent {
             GameBoostTheme {
                 ToolsHubScreen(
                     isPremium = true,
-                    adManager = onlineFreeManager,
+                    isGamingSessionActive = activeGaming.value,
+                    adManager = onlineProManager,
                     onNavigateToScan = {},
                     onNavigateToNetwork = {},
                     onNavigateToAim = {},
@@ -199,6 +224,12 @@ class AdMobManagerTest {
                 )
             }
         }
+        composeTestRule.waitForIdle()
+        // Idle Pro user sees lightweight banner
+        composeTestRule.onNodeWithTag("tools_hub_ad_banner_slot").assertIsDisplayed()
+
+        // Active gaming session suppresses banner immediately
+        activeGaming.value = true
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("tools_hub_ad_banner_slot").assertDoesNotExist()
     }
@@ -605,6 +636,50 @@ class AdMobManagerTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("dashboard_ad_banner_slot").assertIsDisplayed()
+    }
+
+    @Test
+    fun testProDashboardAndReportsKeepLightweightBannersWhileHidingSponsoredNativeCard() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        @Suppress("DEPRECATION")
+        val netInfo = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED,
+            ConnectivityManager.TYPE_WIFI,
+            0,
+            true,
+            android.net.NetworkInfo.State.CONNECTED
+        )
+        Shadows.shadowOf(cm).setActiveNetworkInfo(netInfo)
+        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        Shadows.shadowOf(caps).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        Shadows.shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+
+        val onlineProManager = object : DefaultAdManager(isProEntitlementActive = { true }) {
+            override fun loadBannerAd(adView: com.google.android.gms.ads.AdView) {
+                recordBannerStatus(AdScreenLocation.HOME_DASHBOARD, AdLoadStatus.LOADED)
+            }
+        }.apply {
+            updateStateForTesting { it.copy(canRequestAds = true, isNetworkAvailable = true, isSdkInitialized = true) }
+        }
+
+        composeTestRule.setContent {
+            GameBoostTheme {
+                DashboardScreen(
+                    stats = DeviceStats(),
+                    networkStats = NetworkStats(),
+                    bottleneckAnalysis = null,
+                    isPremium = true,
+                    adManager = onlineProManager,
+                    onRunScanClick = {},
+                    onOpenChecklistClick = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("dashboard_ad_banner_slot").assertIsDisplayed()
+        assertTrue(onlineProManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.REPORTS_BANNER)))
+        assertFalse(onlineProManager.canDisplayAds(AdVisibilityContext(AdScreenLocation.REPORTS_NATIVE_SPONSORED)))
     }
 
     @Test

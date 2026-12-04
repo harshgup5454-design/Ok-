@@ -44,6 +44,14 @@ class DeviceControlEngineTest {
         assertNotNull(caps.model)
         assertTrue(caps.currentRefreshRateHz > 0f)
         assertTrue(caps.totalRamGb >= 0f)
+        // WAKE_LOCK must be declared in manifest so WifiManager.WifiLock works on physical devices
+        val pkgInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_PERMISSIONS
+        )
+        assertTrue(pkgInfo.requestedPermissions?.contains(android.Manifest.permission.WAKE_LOCK) == true)
+        // Sustained performance toggle must never crash even when activity is null
+        assertFalse(DeviceControlEngine.applySustainedPerformanceMode(null, true))
     }
 
     @Test

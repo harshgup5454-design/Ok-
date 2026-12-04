@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.*
 import com.example.service.GamingOverlayService
 import com.example.smartgaming.AutopilotState
@@ -81,7 +85,7 @@ fun GamingSessionScreen(
     val sevColor = when (protectionStatus.overallSeverity) {
         ProtectionSeverity.CRITICAL -> NeonRed
         ProtectionSeverity.WARNING -> NeonOrange
-        ProtectionSeverity.ADVISORY -> NeonCyan
+        ProtectionSeverity.ADVISORY -> MetallicSilver
         ProtectionSeverity.SAFE -> NeonGreen
     }
 
@@ -95,7 +99,7 @@ fun GamingSessionScreen(
         ) {
             item {
                 GameBoostScreenHeader(
-                    title = "Gaming Session HUD",
+                    title = "Session HUD",
                     subtitle = autopilotState.targetGameTitle.ifBlank { "Global Gaming Mode" },
                     onBackClick = onBackClick,
                     backButtonTestTag = "gaming_session_back_button",
@@ -111,8 +115,11 @@ fun GamingSessionScreen(
             // Hero Timer & Session Status
             item {
                 GameBoostHeroCard(
-                    accentStart = if (isBenchmarking) NeonGreen else GamingBlue,
-                    accentEnd = NeonCyan
+                    accentStart = if (isBenchmarking) NeonGreen else ZeroXAccentBright,
+                    accentEnd = if (isBenchmarking) ZeroXAccent else MetallicSilver,
+                    backgroundResId = R.drawable.img_gaming_arena_banner,
+                    rightAlignedArtwork = true,
+                    artworkAspectRatio = 16f / 9f
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -121,14 +128,14 @@ fun GamingSessionScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "ELAPSED SESSION TIME",
+                                text = "SESSION TIME",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
-                                letterSpacing = 1.2.sp
+                                letterSpacing = 1.0.sp
                             )
                             Text(
                                 text = formattedTime,
-                                style = TelemetryMonoStyle.copy(fontSize = 36.sp),
+                                style = TelemetryMonoStyle.copy(fontSize = 34.sp),
                                 color = if (isBenchmarking) NeonGreen else TextPrimary
                             )
                         }
@@ -136,64 +143,48 @@ fun GamingSessionScreen(
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             StatusPillBadge(
                                 text = autopilotState.activeProfile.autopilotTitle,
-                                color = NeonCyan
+                                color = ZeroXAccentSoft
                             )
                             Text(
-                                text = "${stats.displayRefreshRate.toInt()} Hz Panel",
+                                text = "${stats.displayRefreshRate.toInt()} Hz",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = NeonGreen
+                                color = TextSecondary
                             )
                         }
                     }
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
-                    // Profile Switcher
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
+                    ZeroXSegmentedControl(
+                        options = listOf(
                             ProfileType.SMOOTHNESS_FOCUS to "Stability",
                             ProfileType.BALANCED to "Balanced",
                             ProfileType.BATTERY_FRIENDLY to "Battery"
-                        ).forEach { (profile, label) ->
-                            val selected = autopilotState.activeProfile == profile
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectProfile(profile) },
-                                label = { Text(label, fontSize = 11.5.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = NeonCyan.copy(alpha = 0.2f),
-                                    selectedLabelColor = NeonCyan
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
+                        ),
+                        selected = autopilotState.activeProfile,
+                        onSelect = onSelectProfile,
+                        accentColor = ZeroXAccentBright
+                    )
 
                     if (isBenchmarking) {
                         Button(
                             onClick = { showFinishDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 50.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("session_hud_stop_button"),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonRed.copy(alpha = 0.2f)),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeonRed.copy(alpha = 0.18f)),
                             border = BorderStroke(1.dp, NeonRed)
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, tint = NeonRed)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("STOP & SAVE TELEMETRY REPORT", color = NeonRed, fontWeight = FontWeight.Bold)
+                            Text("Stop & Save", color = NeonRed, fontWeight = FontWeight.SemiBold)
                         }
                     } else {
                         PrimaryGradientButton(
-                            text = "BEGIN LIVE SESSION",
+                            text = "Start Session",
                             icon = Icons.Default.FlashOn,
-                            startColor = Color(0xFF7C3AED),
-                            endColor = Color(0xFFD946EF),
-                            contentColor = Color.White,
                             onClick = onStartSession,
                             modifier = Modifier.testTag("session_hud_start_button")
                         )
@@ -203,7 +194,7 @@ fun GamingSessionScreen(
 
             // Live Hardware Telemetry Grid
             item {
-                SectionLabel("Live Telemetry Readouts", accentColor = NeonCyan)
+                SectionLabel("Telemetry", accentColor = ZeroXAccentBright)
             }
 
             item {
@@ -215,7 +206,7 @@ fun GamingSessionScreen(
                             value = "${stats.memoryUsagePercent}%",
                             subtitle = "${stats.availableMemoryGb} GB Free",
                             icon = Icons.Default.Memory,
-                            accentColor = if (stats.memoryUsagePercent > 85) NeonOrange else NeonCyan,
+                            accentColor = if (stats.memoryUsagePercent > 85) NeonOrange else ZeroXAccentBright,
                             progress = stats.memoryUsagePercent / 100f
                         )
                         val hasTemp = stats.batteryTemperatureC > 0f
@@ -244,11 +235,11 @@ fun GamingSessionScreen(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable { onRefreshPing() },
-                            title = "Network (Tap Test)",
-                            value = if (networkStats.pingMs < 0) "Not Tested" else "${networkStats.pingMs} ms",
+                            title = "Network (Tap)",
+                            value = if (networkStats.pingMs < 0) "Test" else "${networkStats.pingMs} ms",
                             subtitle = if (networkStats.isConnected) "${networkStats.connectionType} • ±${networkStats.jitterMs}ms" else "Offline",
                             icon = Icons.Default.Wifi,
-                            accentColor = NeonPurple,
+                            accentColor = MetallicSilver,
                             progress = if (networkStats.pingMs > 0) (networkStats.pingMs / 150f).coerceIn(0.1f, 1f) else 0.15f
                         )
                     }
@@ -271,7 +262,7 @@ fun GamingSessionScreen(
                     protectionStatus.alerts.forEach { alert ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = DarkSurfaceVariant
+                            color = SurfaceTitaniumVariant
                         ) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(alert.title, color = sevColor, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
@@ -284,7 +275,7 @@ fun GamingSessionScreen(
 
             // Quick Session Utilities
             item {
-                SectionLabel("Quick Overlay & Device Controls", accentColor = NeonPurple)
+                SectionLabel("Quick Controls", accentColor = ZeroXAccentBright)
             }
 
             item {
@@ -316,7 +307,7 @@ fun GamingSessionScreen(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Default.MenuOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Filled.MenuOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Open Sidebar", fontSize = 12.sp)
                         }
@@ -334,7 +325,7 @@ fun GamingSessionScreen(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Default.VolumeDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Filled.VolumeDown, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Vol -", fontSize = 12.sp)
                         }
@@ -346,7 +337,7 @@ fun GamingSessionScreen(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Vol +", fontSize = 12.sp)
                         }
@@ -372,7 +363,7 @@ fun GamingSessionScreen(
     if (showFinishDialog) {
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
-            containerColor = DarkSurface,
+            containerColor = SurfaceTitaniumElevated,
             shape = RoundedCornerShape(20.dp),
             title = { Text("Finish Gaming Session", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -405,9 +396,10 @@ fun GamingSessionScreen(
                         onStopAndSaveSession(inputAvgFps.toFloatOrNull(), inputMinFps.toFloatOrNull())
                         onBackClick()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Save Session", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Save Session", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -416,7 +408,8 @@ fun GamingSessionScreen(
                         showFinishDialog = false
                         onStopAndSaveSession(null, null)
                         onBackClick()
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Save Telemetry Only", color = TextSecondary)
                 }

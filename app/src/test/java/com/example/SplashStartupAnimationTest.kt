@@ -10,9 +10,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.example.ui.screens.SPLASH_ANIMATION_DURATION_MS
+import com.example.ui.screens.SPLASH_VIDEO_MAX_DURATION_MS
 import com.example.ui.screens.SplashTransitionOverlay
-import com.example.ui.screens.computeSplashTimelineState
+import com.example.ui.screens.computeFitCenterTextureScale
 import com.example.ui.theme.GameBoostTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,60 +41,35 @@ class SplashStartupAnimationTest {
     }
 
     @Test
-    fun timelinePhasesFollowTwoSecondSpecification() {
-        assertEquals(2000, SPLASH_ANIMATION_DURATION_MS)
-
-        // 0.0 - 0.4s: center crimson glow forms on dark background, streaks not yet visible
-        val phase1 = computeSplashTimelineState(progress = 0.12f, reducedMotion = false)
-        assertTrue(phase1.glowAlpha > 0f)
-        assertEquals(0f, phase1.streakAProgress, 0.001f)
-        assertEquals(0f, phase1.streakBProgress, 0.001f)
-        assertEquals(0f, phase1.pulseIntensity, 0.001f)
-        assertEquals(1f, phase1.overlayAlpha, 0.001f)
-
-        // 0.4 - 1.1s: two streaks sweep in from opposite directions and cross
-        val phase2 = computeSplashTimelineState(progress = 0.37f, reducedMotion = false)
-        assertTrue(phase2.streakAProgress in 0.05f..0.95f)
-        assertTrue(phase2.streakBProgress in 0.05f..0.95f)
-        assertEquals(0f, phase2.pulseIntensity, 0.001f)
-        assertEquals(1f, phase2.overlayAlpha, 0.001f)
-
-        // 1.1 - 1.6s: streaks complete, restrained crimson energy pulse travels across X
-        val phase3 = computeSplashTimelineState(progress = 0.675f, reducedMotion = false)
-        assertEquals(1f, phase3.streakAProgress, 0.001f)
-        assertEquals(1f, phase3.streakBProgress, 0.001f)
-        assertTrue(phase3.pulseIntensity > 0.5f)
-        assertEquals(1f, phase3.overlayAlpha, 0.001f)
-
-        // 1.6 - 1.78s: clean crisp hold
-        val phase4Hold = computeSplashTimelineState(progress = 0.84f, reducedMotion = false)
-        assertEquals(1f, phase4Hold.streakAProgress, 0.001f)
-        assertEquals(1f, phase4Hold.streakBProgress, 0.001f)
-        assertEquals(0f, phase4Hold.pulseIntensity, 0.001f)
-        assertEquals(1f, phase4Hold.overlayAlpha, 0.001f)
-
-        // 1.78 - 2.0s: smooth fade transition out
-        val phase4Fade = computeSplashTimelineState(progress = 0.95f, reducedMotion = false)
-        assertTrue(phase4Fade.overlayAlpha in 0.01f..0.99f)
-
-        val end = computeSplashTimelineState(progress = 1.0f, reducedMotion = false)
-        assertEquals(0f, end.overlayAlpha, 0.001f)
+    fun rawStartupIntroVideoResourceExistsAndIsReadable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val afd = context.resources.openRawResourceFd(R.raw.zerox_startup_intro)
+        assertTrue(afd != null)
+        afd.use { descriptor ->
+            assertTrue("Expected non-empty bundled intro video", descriptor.length > 0L)
+        }
     }
 
     @Test
-    fun reducedMotionStateUsesStaticXWithNoStreakOrPulseMotion() {
-        val start = computeSplashTimelineState(progress = 0.1f, reducedMotion = true)
-        assertEquals(1f, start.streakAProgress, 0.001f)
-        assertEquals(1f, start.streakBProgress, 0.001f)
-        assertEquals(0f, start.pulseIntensity, 0.001f)
-        assertEquals(1f, start.overlayAlpha, 0.001f)
+    fun fitCenterScalePreservesVideoAspectRatioAcrossViewports() {
+        // Portrait 1080x2400 with 1440x2560 (9:16) video -> fills width, uniform aspect ratio
+        val (sxPortrait, syPortrait) = computeFitCenterTextureScale(1080, 2400, 1440, 2560)
+        assertEquals(1.0f, sxPortrait, 0.001f)
+        assertEquals(0.8f, syPortrait, 0.001f)
+        assertEquals(1440f / 2560f, (1080f * sxPortrait) / (2400f * syPortrait), 0.001f)
 
-        val endFade = computeSplashTimelineState(progress = 0.85f, reducedMotion = true)
-        assertTrue(endFade.overlayAlpha < 1f)
+        // Landscape tablet 2560x1600 with 1440x2560 (9:16) video -> fits height, no stretching
+        val (sxLand, syLand) = computeFitCenterTextureScale(2560, 1600, 1440, 2560)
+        assertEquals(1.0f, syLand, 0.001f)
+        assertEquals(900f / 2560f, sxLand, 0.001f)
+        assertEquals(1440f / 2560f, (2560f * sxLand) / (1600f * syLand), 0.001f)
+
+        // Invalid/zero bounds safely return identity
+        assertEquals(1f to 1f, computeFitCenterTextureScale(0, 1920, 1440, 2560))
     }
 
     @Test
-    fun splashShowsOnlyXSymbolWithNoTextOrLoadingBarAndSupportsTapToSkip() {
+    fun splashShowsOnlyFullScreenVideoWithoutControlsOrTextAndSupportsTapToSkip() {
         var dismissed = false
         composeTestRule.mainClock.autoAdvance = false
 
@@ -107,16 +82,17 @@ class SplashStartupAnimationTest {
             }
         }
 
-        composeTestRule.mainClock.advanceTimeBy(450L)
+        composeTestRule.mainClock.advanceTimeBy(300L)
 
         composeTestRule.onNodeWithTag("splash_screen_overlay").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("splash_x_logo").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("ZeroX Boost startup logo").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("splash_video_surface").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("ZeroX Boost startup animation").assertIsDisplayed()
 
-        // Must show only the X symbol — no app title, subtitle, or loading captions
+        // No player controls, titles, or text overlays
         composeTestRule.onNodeWithText("ZeroX BOOST", substring = true, ignoreCase = true).assertDoesNotExist()
-        composeTestRule.onNodeWithText("HARDWARE TELEMETRY", substring = true, ignoreCase = true).assertDoesNotExist()
-        composeTestRule.onNodeWithText("Non-Root", substring = true, ignoreCase = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Play", substring = true, ignoreCase = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Skip", substring = true, ignoreCase = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Loading", substring = true, ignoreCase = true).assertDoesNotExist()
 
         assertFalse(dismissed)
         composeTestRule.onNodeWithTag("splash_screen_overlay").performClick()
@@ -124,7 +100,8 @@ class SplashStartupAnimationTest {
     }
 
     @Test
-    fun splashCompletesAndDismissesWithinTwoSeconds() {
+    fun splashAllowsFullIntroPlaybackWithinSafeMaxDurationAndDismissesPromptly() {
+        assertEquals(7000L, SPLASH_VIDEO_MAX_DURATION_MS)
         var dismissed = false
         composeTestRule.mainClock.autoAdvance = false
 
@@ -137,7 +114,11 @@ class SplashStartupAnimationTest {
             }
         }
 
-        composeTestRule.mainClock.advanceTimeBy(1500L)
+        // Must NOT prematurely cut off at the old 2-second ceiling
+        composeTestRule.mainClock.advanceTimeBy(2000L)
+        assertFalse(dismissed)
+
+        composeTestRule.mainClock.advanceTimeBy(4500L)
         assertFalse(dismissed)
 
         composeTestRule.mainClock.advanceTimeBy(600L)
@@ -145,7 +126,7 @@ class SplashStartupAnimationTest {
     }
 
     @Test
-    fun splashAutoDismissesQuicklyWhenReducedMotionEnabled() {
+    fun splashSkipsVideoPromptlyWhenReducedMotionOrPowerSaverEnabled() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
 
@@ -161,7 +142,8 @@ class SplashStartupAnimationTest {
             }
         }
 
-        composeTestRule.mainClock.advanceTimeBy(450L)
+        composeTestRule.mainClock.advanceTimeBy(50L)
         assertTrue(dismissed)
+        composeTestRule.onNodeWithTag("splash_video_surface").assertDoesNotExist()
     }
 }

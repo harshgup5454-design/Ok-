@@ -1,20 +1,19 @@
 package com.example.ui.screens
 
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
 import android.os.Build
+import android.view.Surface
+import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -22,421 +21,309 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.hypot
-import kotlin.math.sin
+import kotlin.math.min
 
 fun isRunningUnderRobolectric(): Boolean {
     return Build.FINGERPRINT.contains("robolectric", ignoreCase = true)
 }
 
-internal const val SPLASH_ANIMATION_DURATION_MS = 2000
-internal const val SPLASH_REDUCED_MOTION_DURATION_MS = 250L
+internal const val SPLASH_VIDEO_MAX_DURATION_MS = 7000L
+internal const val SPLASH_VIDEO_FADE_OUT_MS = 180
 
-internal data class SplashTimelineState(
-    val glowAlpha: Float,
-    val glowScale: Float,
-    val streakAProgress: Float,
-    val streakBProgress: Float,
-    val pulseProgress: Float,
-    val pulseIntensity: Float,
-    val logoScale: Float,
-    val overlayAlpha: Float
-)
-
-internal fun computeSplashTimelineState(
-    progress: Float,
-    reducedMotion: Boolean
-): SplashTimelineState {
-    val t = progress.coerceIn(0f, 1f)
-    if (reducedMotion) {
-        val fadeOut = if (t <= 0.65f) 1f else {
-            1f - FastOutSlowInEasing.transform(((t - 0.65f) / 0.35f).coerceIn(0f, 1f))
-        }
-        return SplashTimelineState(
-            glowAlpha = 0.28f * fadeOut,
-            glowScale = 1f,
-            streakAProgress = 1f,
-            streakBProgress = 1f,
-            pulseProgress = 0f,
-            pulseIntensity = 0f,
-            logoScale = 1f,
-            overlayAlpha = fadeOut
-        )
+/**
+ * Computes TextureView X/Y scale multipliers relative to the view's stretched bounds
+ * so the video keeps its exact native aspect ratio (fit-center, never stretched).
+ */
+internal fun computeFitCenterTextureScale(
+    viewWidth: Int,
+    viewHeight: Int,
+    videoWidth: Int,
+    videoHeight: Int
+): Pair<Float, Float> {
+    if (viewWidth <= 0 || viewHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) {
+        return 1f to 1f
     }
-
-    // 0.0 - 0.4s (t: 0.00 -> 0.20): Crimson center glow forms on obsidian background
-    val glowForm = FastOutSlowInEasing.transform((t / 0.20f).coerceIn(0f, 1f))
-    val glowSettle = if (t < 0.55f) 1f else {
-        1f - 0.22f * FastOutSlowInEasing.transform(((t - 0.55f) / 0.25f).coerceIn(0f, 1f))
-    }
-
-    // 0.4 - 1.1s (t: 0.20 -> 0.55): Two sleek light streaks sweep in from opposite directions and cross
-    val streakA = FastOutSlowInEasing.transform(((t - 0.20f) / 0.33f).coerceIn(0f, 1f))
-    val streakB = FastOutSlowInEasing.transform(((t - 0.22f) / 0.33f).coerceIn(0f, 1f))
-
-    // 1.1 - 1.6s (t: 0.55 -> 0.80): Restrained crimson energy pulse travels across the X and settles
-    val pulseNorm = ((t - 0.55f) / 0.25f).coerceIn(0f, 1f)
-    val pulsePos = FastOutSlowInEasing.transform(pulseNorm)
-    val pulseIntensity = if (t in 0.55f..0.80f) {
-        sin(pulseNorm * PI).toFloat().coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val settleScale = if (t in 0.55f..0.80f) {
-        1f + 0.025f * pulseIntensity
-    } else {
-        1f
-    }
-
-    // 1.6 - 2.0s (t: 0.80 -> 1.00): Hold cleanly (1.6 - 1.78s), then smooth fade to home (1.78 - 2.0s)
-    val exitFade = if (t <= 0.89f) {
-        1f
-    } else {
-        1f - FastOutSlowInEasing.transform(((t - 0.89f) / 0.11f).coerceIn(0f, 1f))
-    }
-    val exitScale = if (t <= 0.89f) {
-        settleScale
-    } else {
-        1f + 0.018f * FastOutSlowInEasing.transform(((t - 0.89f) / 0.11f).coerceIn(0f, 1f))
-    }
-
-    return SplashTimelineState(
-        glowAlpha = (0.36f * glowForm * glowSettle).coerceIn(0f, 1f),
-        glowScale = 0.72f + 0.28f * glowForm,
-        streakAProgress = streakA,
-        streakBProgress = streakB,
-        pulseProgress = pulsePos,
-        pulseIntensity = pulseIntensity,
-        logoScale = exitScale,
-        overlayAlpha = exitFade
+    val uniformScale = min(
+        viewWidth.toFloat() / videoWidth.toFloat(),
+        viewHeight.toFloat() / videoHeight.toFloat()
     )
+    val scaledWidth = videoWidth * uniformScale
+    val scaledHeight = videoHeight * uniformScale
+    return (scaledWidth / viewWidth.toFloat()) to (scaledHeight / viewHeight.toFloat())
+}
+
+private fun applyFitCenterTransform(
+    textureView: TextureView,
+    videoWidth: Int,
+    videoHeight: Int
+) {
+    val viewWidth = textureView.width
+    val viewHeight = textureView.height
+    if (viewWidth <= 0 || viewHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) return
+
+    val (scaleX, scaleY) = computeFitCenterTextureScale(
+        viewWidth = viewWidth,
+        viewHeight = viewHeight,
+        videoWidth = videoWidth,
+        videoHeight = videoHeight
+    )
+    val matrix = Matrix()
+    matrix.setScale(scaleX, scaleY, viewWidth / 2f, viewHeight / 2f)
+    textureView.setTransform(matrix)
 }
 
 /**
- * Clean 2-second obsidian-and-crimson X emblem startup animation.
- * Shows only the X mark (no text, captions, or loading bar), honors reduced-motion settings,
- * allows instant tap-to-skip, and never blocks background initialization.
+ * Full-screen ZeroX Boost startup video overlay (`R.raw.zerox_startup_intro`, ~6.58s duration).
+ * - Preserves 2K 9:16 aspect ratio with no stretching, player controls, borders, or text overlays.
+ * - Honors reduced-motion / battery-saver preferences by skipping straight to the home screen.
+ * - Plays to natural completion via MediaPlayer.OnCompletionListener, enforces a safe 7s max timeout,
+ *   falls back safely on load/codec error, and supports tap-to-skip.
  */
 @Composable
 fun SplashTransitionOverlay(
     visible: Boolean,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = rememberReducedMotionEnabled()
-    val timeline = remember { Animatable(0f) }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
+    var isVideoRendering by remember(visible) { mutableStateOf(false) }
+    var isFadingOut by remember(visible) { mutableStateOf(false) }
+    var dismissed by remember(visible) { mutableStateOf(false) }
+    var mediaPlayerRef by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    fun triggerSmoothFinish(immediate: Boolean = false) {
+        if (dismissed) return
+        if (immediate) {
+            dismissed = true
+            isFadingOut = true
+            currentOnDismiss()
+        } else if (!isFadingOut) {
+            isFadingOut = true
+        }
+    }
+
+    // Reduced-motion fallback: skip playback immediately so home screen opens promptly
     LaunchedEffect(visible, reducedMotion) {
         if (!visible) return@LaunchedEffect
-        timeline.snapTo(0f)
         if (reducedMotion) {
-            delay(SPLASH_REDUCED_MOTION_DURATION_MS)
-            timeline.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 120, easing = LinearEasing)
-            )
-            currentOnDismiss()
-        } else {
-            timeline.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = SPLASH_ANIMATION_DURATION_MS, easing = LinearEasing)
-            )
+            triggerSmoothFinish(immediate = true)
+            return@LaunchedEffect
+        }
+        // Safety timeout slightly above the ~6.58s video length so playback finishes cleanly on completion
+        val playBudgetMs = (SPLASH_VIDEO_MAX_DURATION_MS - SPLASH_VIDEO_FADE_OUT_MS).coerceAtLeast(0L)
+        delay(playBudgetMs)
+        triggerSmoothFinish(immediate = false)
+    }
+
+    // Complete dismissal immediately after the brief fade-out transition
+    LaunchedEffect(visible, isFadingOut) {
+        if (visible && isFadingOut && !dismissed) {
+            delay(SPLASH_VIDEO_FADE_OUT_MS.toLong())
+            dismissed = true
             currentOnDismiss()
         }
     }
 
-    val state = computeSplashTimelineState(
-        progress = timeline.value,
-        reducedMotion = reducedMotion
+    val overlayAlpha by animateFloatAsState(
+        targetValue = if (isFadingOut) 0f else 1f,
+        animationSpec = tween(durationMillis = SPLASH_VIDEO_FADE_OUT_MS),
+        label = "splash_overlay_alpha"
+    )
+    val videoAlpha by animateFloatAsState(
+        targetValue = if (isVideoRendering) 1f else 0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "splash_video_alpha"
     )
 
+    DisposableEffect(lifecycleOwner, visible) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && visible && !dismissed) {
+                runCatching { mediaPlayerRef?.pause() }
+            } else if (event == Lifecycle.Event.ON_RESUME && visible && !dismissed && !isFadingOut) {
+                runCatching {
+                    mediaPlayerRef?.let { player ->
+                        if (!player.isPlaying) player.start()
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            val player = mediaPlayerRef
+            mediaPlayerRef = null
+            if (player != null) {
+                runCatching {
+                    if (player.isPlaying) player.stop()
+                }
+                runCatching { player.release() }
+            }
+        }
+    }
+
     AnimatedVisibility(
-        visible = visible,
+        visible = visible && !reducedMotion,
         enter = EnterTransition.None,
-        exit = if (timeline.value >= 0.99f) ExitTransition.None else fadeOut(tween(120))
+        exit = fadeOut(tween(durationMillis = 120))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(state.overlayAlpha)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            DeepNavyBg,
-                            DarkBackground,
-                            Color(0xFF040406)
-                        )
-                    )
-                ),
+                .alpha(overlayAlpha)
+                .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(videoAlpha)
+                    .semantics { contentDescription = "ZeroX Boost startup animation" }
+                    .testTag("splash_video_surface"),
+                factory = { viewContext ->
+                    var surfaceRef: Surface? = null
+                    var videoW = 1440
+                    var videoH = 2560
+
+                    fun releaseResources(player: MediaPlayer?) {
+                        if (player != null) {
+                            runCatching {
+                                if (player.isPlaying) player.stop()
+                            }
+                            runCatching { player.release() }
+                        }
+                        if (mediaPlayerRef === player) {
+                            mediaPlayerRef = null
+                        }
+                        surfaceRef?.release()
+                        surfaceRef = null
+                    }
+
+                    TextureView(viewContext).apply {
+                        isOpaque = false
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int
+                            ) {
+                                applyFitCenterTransform(this@apply, videoW, videoH)
+                                if (reducedMotion || dismissed) return
+
+                                val surface = Surface(surfaceTexture).also { surfaceRef = it }
+                                val player = MediaPlayer()
+                                mediaPlayerRef = player
+
+                                try {
+                                    val afd = context.resources.openRawResourceFd(R.raw.zerox_startup_intro)
+                                    if (afd == null) {
+                                        releaseResources(player)
+                                        triggerSmoothFinish(immediate = true)
+                                        return
+                                    }
+                                    afd.use { descriptor ->
+                                        player.setDataSource(
+                                            descriptor.fileDescriptor,
+                                            descriptor.startOffset,
+                                            descriptor.length
+                                        )
+                                    }
+                                    player.setSurface(surface)
+                                    player.isLooping = false
+                                    player.setOnVideoSizeChangedListener { _, w, h ->
+                                        if (w > 0 && h > 0) {
+                                            videoW = w
+                                            videoH = h
+                                            applyFitCenterTransform(this@apply, w, h)
+                                        }
+                                    }
+                                    player.setOnInfoListener { _, what, _ ->
+                                        if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                                            isVideoRendering = true
+                                        }
+                                        false
+                                    }
+                                    player.setOnPreparedListener { mp ->
+                                        if (dismissed || reducedMotion) {
+                                            releaseResources(mp)
+                                            return@setOnPreparedListener
+                                        }
+                                        isVideoRendering = true
+                                        mp.start()
+                                    }
+                                    player.setOnCompletionListener {
+                                        triggerSmoothFinish(immediate = false)
+                                    }
+                                    player.setOnErrorListener { mp, _, _ ->
+                                        releaseResources(mp)
+                                        triggerSmoothFinish(immediate = true)
+                                        true
+                                    }
+                                    player.prepareAsync()
+                                } catch (_: Throwable) {
+                                    releaseResources(player)
+                                    triggerSmoothFinish(immediate = true)
+                                }
+                            }
+
+                            override fun onSurfaceTextureSizeChanged(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int
+                            ) {
+                                applyFitCenterTransform(this@apply, videoW, videoH)
+                            }
+
+                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                releaseResources(mediaPlayerRef)
+                                return true
+                            }
+
+                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                        }
+                    }
+                }
+            )
+
+            // Full-screen tap-to-skip layer with no visible controls, borders, or text
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = currentOnDismiss
+                        onClick = { triggerSmoothFinish(immediate = true) }
                     )
                     .testTag("splash_screen_overlay")
             )
-            Canvas(
-                modifier = Modifier
-                    .size(164.dp)
-                    .semantics { contentDescription = "ZeroX Boost startup logo" }
-                    .testTag("splash_x_logo")
-            ) {
-                drawZeroXStartupMark(state)
-            }
         }
-    }
-}
-
-private fun DrawScope.drawZeroXStartupMark(state: SplashTimelineState) {
-    val cx = size.width / 2f
-    val cy = size.height / 2f
-    val half = size.minDimension * 0.34f
-    val cut = half * 0.35f
-
-    // Phase 1 & ambient atmospheric crimson center glow
-    if (state.glowAlpha > 0.005f) {
-        val outerRadius = size.minDimension * 0.56f * state.glowScale
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    ZeroXAccent.copy(alpha = state.glowAlpha),
-                    ZeroXAccentDeep.copy(alpha = state.glowAlpha * 0.45f),
-                    Color.Transparent
-                ),
-                center = Offset(cx, cy),
-                radius = outerRadius
-            ),
-            radius = outerRadius,
-            center = Offset(cx, cy)
-        )
-    }
-
-    // Center flare when the two streaks cross (~0.75s) or energy pulse passes (~1.35s)
-    val crossProximity = if (state.streakAProgress in 0.25f..0.78f) {
-        val norm = 1f - (kotlin.math.abs(state.streakAProgress - 0.5f) / 0.28f).coerceIn(0f, 1f)
-        norm * 0.34f
-    } else 0f
-    val coreFlashAlpha = (crossProximity + state.pulseIntensity * 0.30f).coerceIn(0f, 0.45f)
-    if (coreFlashAlpha > 0.01f) {
-        val coreRadius = half * 0.68f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    ZeroXAccentSoft.copy(alpha = coreFlashAlpha),
-                    ZeroXAccentBright.copy(alpha = coreFlashAlpha * 0.4f),
-                    Color.Transparent
-                ),
-                center = Offset(cx, cy),
-                radius = coreRadius
-            ),
-            radius = coreRadius,
-            center = Offset(cx, cy)
-        )
-    }
-
-    // Chiseled Blade A (\: Top-Left -> Bottom-Right) and Blade B (/: Top-Right -> Bottom-Left)
-    val bladeAPath = Path().apply {
-        moveTo(cx - half, cy - half)
-        lineTo(cx - half + cut, cy - half)
-        lineTo(cx + half, cy + half)
-        lineTo(cx + half - cut, cy + half)
-        close()
-    }
-    val bladeBPath = Path().apply {
-        moveTo(cx + half - cut, cy - half)
-        lineTo(cx + half, cy - half)
-        lineTo(cx - half + cut, cy + half)
-        lineTo(cx - half, cy + half)
-        close()
-    }
-
-    val startA = Offset(cx - half + cut * 0.5f, cy - half)
-    val endA = Offset(cx + half - cut * 0.5f, cy + half)
-    val startB = Offset(cx + half - cut * 0.5f, cy - half)
-    val endB = Offset(cx - half + cut * 0.5f, cy + half)
-
-    scale(scale = state.logoScale, pivot = Offset(cx, cy)) {
-        // Draw Blade A revealed behind streak A
-        if (state.streakAProgress > 0.005f) {
-            drawRevealedBlade(
-                bladePath = bladeAPath,
-                start = startA,
-                end = endA,
-                progress = state.streakAProgress,
-                halfSpan = half,
-                primaryBrush = Brush.linearGradient(
-                    colors = listOf(ZeroXAccentDeep, ZeroXAccent, ZeroXAccentBright),
-                    start = Offset(cx - half, cy - half),
-                    end = Offset(cx + half, cy + half)
-                )
-            )
-        }
-
-        // Draw Blade B revealed behind streak B from opposite side
-        if (state.streakBProgress > 0.005f) {
-            drawRevealedBlade(
-                bladePath = bladeBPath,
-                start = startB,
-                end = endB,
-                progress = state.streakBProgress,
-                halfSpan = half,
-                primaryBrush = Brush.linearGradient(
-                    colors = listOf(ZeroXAccentBright, ZeroXAccent, ZeroXAccentDeep),
-                    start = Offset(cx + half, cy - half),
-                    end = Offset(cx - half, cy + half)
-                )
-            )
-        }
-
-        // Phase 3: Restrained crimson energy pulse traveling cleanly across the formed X
-        if (state.pulseIntensity > 0.005f &&
-            state.streakAProgress >= 0.99f &&
-            state.streakBProgress >= 0.99f
-        ) {
-            val unionX = Path().apply {
-                op(bladeAPath, bladeBPath, PathOperation.Union)
-            }
-            val sweepX = (cx - half * 1.35f) + (half * 2.7f) * state.pulseProgress
-            val bandHalf = half * 0.48f
-            clipPath(unionX) {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            ZeroXAccentBright.copy(alpha = 0.55f * state.pulseIntensity),
-                            TextPrimary.copy(alpha = 0.72f * state.pulseIntensity),
-                            ZeroXAccentSoft.copy(alpha = 0.45f * state.pulseIntensity),
-                            Color.Transparent
-                        ),
-                        start = Offset(sweepX - bandHalf, cy - half),
-                        end = Offset(sweepX + bandHalf, cy + half)
-                    ),
-                    topLeft = Offset(cx - half * 1.2f, cy - half * 1.2f),
-                    size = androidx.compose.ui.geometry.Size(half * 2.4f, half * 2.4f)
-                )
-            }
-        }
-    }
-}
-
-private fun DrawScope.drawRevealedBlade(
-    bladePath: Path,
-    start: Offset,
-    end: Offset,
-    progress: Float,
-    halfSpan: Float,
-    primaryBrush: Brush
-) {
-    val clamped = progress.coerceIn(0f, 1f)
-    val vx = end.x - start.x
-    val vy = end.y - start.y
-    val len = hypot(vx, vy).coerceAtLeast(1f)
-    val ux = vx / len
-    val uy = vy / len
-    val nx = -uy
-    val ny = ux
-
-    val padBack = halfSpan * 0.45f
-    val frontDist = len * clamped + (if (clamped >= 0.999f) padBack else 0f)
-    val perpWidth = halfSpan * 0.65f
-
-    val backCenter = Offset(start.x - ux * padBack, start.y - uy * padBack)
-    val frontCenter = Offset(start.x + ux * frontDist, start.y + uy * frontDist)
-
-    val revealMask = Path().apply {
-        moveTo(backCenter.x + nx * perpWidth, backCenter.y + ny * perpWidth)
-        lineTo(frontCenter.x + nx * perpWidth, frontCenter.y + ny * perpWidth)
-        lineTo(frontCenter.x - nx * perpWidth, frontCenter.y - ny * perpWidth)
-        lineTo(backCenter.x - nx * perpWidth, backCenter.y - ny * perpWidth)
-        close()
-    }
-
-    clipPath(revealMask) {
-        drawPath(path = bladePath, brush = primaryBrush)
-        // Subtle crisp ridge highlight down the inner spine of the blade
-        drawLine(
-            color = ZeroXAccentSoft.copy(alpha = 0.34f),
-            start = start,
-            end = end,
-            strokeWidth = 1.6.dp.toPx(),
-            cap = StrokeCap.Butt
-        )
-    }
-
-    // Sleek leading light streak while the arm sweeps in (0.4 - 1.1s)
-    if (clamped in 0.01f..0.995f) {
-        val streakFade = if (clamped > 0.85f) (1f - clamped) / 0.15f else 1f
-        val head = Offset(start.x + ux * (len * clamped), start.y + uy * (len * clamped))
-        val tailFraction = (clamped - 0.38f).coerceAtLeast(0f)
-        val tail = Offset(start.x + ux * (len * tailFraction), start.y + uy * (len * tailFraction))
-
-        drawLine(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    ZeroXAccentBright.copy(alpha = 0.72f * streakFade),
-                    TextPrimary.copy(alpha = 0.92f * streakFade)
-                ),
-                start = tail,
-                end = head
-            ),
-            start = tail,
-            end = head,
-            strokeWidth = 3.2.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-
-        val tipGlowRadius = halfSpan * 0.24f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    TextPrimary.copy(alpha = 0.85f * streakFade),
-                    ZeroXAccentBright.copy(alpha = 0.45f * streakFade),
-                    Color.Transparent
-                ),
-                center = head,
-                radius = tipGlowRadius
-            ),
-            radius = tipGlowRadius,
-            center = head
-        )
     }
 }
 
@@ -458,8 +345,7 @@ fun AboutGameBoostScreen(
         ) {
             item {
                 GameBoostScreenHeader(
-                    title = "About ZeroX Boost",
-                    subtitle = "Engineering integrity, architecture & device transparency",
+                    title = "About",
                     onBackClick = onBackClick,
                     backButtonTestTag = "about_back_button"
                 )
@@ -471,20 +357,9 @@ fun AboutGameBoostScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.gameboost_logo),
-                            contentDescription = "ZeroX Boost Logo",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.Black)
-                                .border(
-                                    1.5.dp,
-                                    Brush.linearGradient(listOf(NeonPurpleBright, NeonPurple, NeonCyan)),
-                                    RoundedCornerShape(16.dp)
-                                )
-                                .padding(5.dp)
+                        ZeroXLogoMark(
+                            size = 56.dp,
+                            modifier = Modifier.testTag("about_brand_logo")
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
@@ -494,17 +369,18 @@ fun AboutGameBoostScreen(
                                 Text(
                                     text = "ZeroX BOOST",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                StatusPillBadge(text = "v${BuildConfig.VERSION_NAME}", color = NeonPurpleBright, showDot = false)
+                                StatusPillBadge(text = "v${BuildConfig.VERSION_NAME}", color = ZeroXAccentSoft, showDot = false)
                             }
                             Text(
-                                text = "Build ${BuildConfig.VERSION_CODE} • Target API 35 (Android 15 Ready)",
+                                text = "Build ${BuildConfig.VERSION_CODE} • Target API 35",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
                             Text(
-                                text = "Runs cleanly in standard unrooted Android user space.",
+                                text = "Standard unrooted user space",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NeonGreen
                             )
@@ -514,7 +390,7 @@ fun AboutGameBoostScreen(
             }
 
             item {
-                SectionLabel("Engineering Standards", accentColor = NeonCyan)
+                SectionLabel("Principles", accentColor = ZeroXAccentBright)
             }
 
             item {
@@ -522,29 +398,31 @@ fun AboutGameBoostScreen(
                     AboutPrincipleItem(
                         icon = Icons.Default.VerifiedUser,
                         tint = NeonGreen,
-                        title = "Zero Fake Telemetry Guarantee",
-                        body = "ZeroX Boost never fabricates FPS counters, game-server ping, GPU clock boosts, or memory freed percentages. When Android isolates a metric, we explicitly mark it Unavailable or show the official PowerManager / system value."
+                        title = "Honest Telemetry",
+                        body = "Never fabricates FPS, server ping, or boost metrics. Restricted OS metrics are marked Unavailable."
                     )
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
                     AboutPrincipleItem(
                         icon = Icons.Default.Security,
-                        tint = NeonCyan,
-                        title = "Zero Game Tampering & Anti-Cheat Safe",
-                        body = "We never inject libraries, patch APK/OBB assets, or inspect another game's memory. Sensitivity calculations and tuning guides provide clear reference numbers you apply inside your game."
+                        tint = ZeroXAccentSoft,
+                        title = "Anti-Cheat Safe",
+                        body = "Zero library injection or game file patching. Sensitivity guides give clear reference values."
                     )
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
                     AboutPrincipleItem(
                         icon = Icons.Default.Restore,
-                        tint = NeonPurpleBright,
-                        title = "Reversible System Profiles",
-                        body = "Whenever Autopilot or Device Control adjusts brightness, screen timeout, auto-rotate, or Do Not Disturb, your baseline values are stored locally in Room so they restore cleanly on exit."
+                        tint = TextPrimary,
+                        title = "Reversible Controls",
+                        body = "Baseline brightness, timeout, rotation, and DND settings are saved locally and restored on exit."
                     )
                 }
             }
 
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
@@ -554,12 +432,12 @@ fun AboutGameBoostScreen(
                             .heightIn(min = 48.dp)
                             .testTag("about_open_faq_button"),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonCyan),
-                        border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.5f))
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorderBright)
                     ) {
-                        Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Help & FAQ", fontWeight = FontWeight.Bold)
+                        Text("Help & FAQ", fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = onOpenPermissionCenter,
@@ -567,12 +445,12 @@ fun AboutGameBoostScreen(
                             .weight(1f)
                             .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonPurpleBright),
-                        border = BorderStroke(1.dp, NeonPurpleBright.copy(alpha = 0.5f))
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ZeroXAccentSoft),
+                        border = BorderStroke(1.dp, ZeroXAccentBright.copy(alpha = 0.5f))
                     ) {
                         Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Permissions", fontWeight = FontWeight.Bold)
+                        Text("Permissions", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -680,7 +558,6 @@ fun HelpFaqScreen(
             item {
                 GameBoostScreenHeader(
                     title = "Help & FAQ",
-                    subtitle = "Answers about telemetry accuracy, overlay setup, and privacy",
                     onBackClick = onBackClick,
                     backButtonTestTag = "faq_back_button"
                 )
@@ -690,8 +567,8 @@ fun HelpFaqScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search questions or topics...", color = TextMuted, fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = NeonPurpleBright) },
+                    placeholder = { Text("Search topics...", color = TextMuted, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ZeroXAccentSoft) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
@@ -702,10 +579,10 @@ fun HelpFaqScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonPurpleBright,
-                        unfocusedBorderColor = DarkSurfaceBorder,
-                        focusedContainerColor = DarkSurface,
-                        unfocusedContainerColor = DarkSurface,
+                        focusedBorderColor = ZeroXAccentBright,
+                        unfocusedBorderColor = SurfaceTitaniumBorder,
+                        focusedContainerColor = SurfaceTitanium,
+                        unfocusedContainerColor = SurfaceTitanium,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
                     ),
@@ -717,9 +594,9 @@ fun HelpFaqScreen(
                 item {
                     GameBoostEmptyState(
                         icon = Icons.Default.SearchOff,
-                        title = "No Matching Topics",
-                        description = "Try searching for 'overlay', 'ping', 'FPS', 'Autopilot', or 'Pro'.",
-                        actionLabel = "Clear Search",
+                        title = "No Matches",
+                        description = "Try 'overlay', 'ping', 'FPS', or 'Autopilot'.",
+                        actionLabel = "Clear",
                         onActionClick = { searchQuery = "" }
                     )
                 }
@@ -727,7 +604,7 @@ fun HelpFaqScreen(
                 items(filteredFaqs, key = { it.id }) { faq ->
                     val isExpanded = expandedId == faq.id
                     GameBoostSurfaceCard(
-                        borderColor = if (isExpanded) NeonPurpleBright.copy(alpha = 0.55f) else DarkSurfaceBorder,
+                        borderColor = if (isExpanded) ZeroXAccentBright.copy(alpha = 0.55f) else SurfaceTitaniumBorder,
                         modifier = Modifier.clickable {
                             expandedId = if (isExpanded) null else faq.id
                         }
@@ -741,7 +618,7 @@ fun HelpFaqScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                StatusPillBadge(text = faq.category.uppercase(), color = NeonCyan, showDot = false)
+                                StatusPillBadge(text = faq.category.uppercase(), color = ZeroXAccentSoft, showDot = false)
                                 Text(
                                     text = faq.question,
                                     style = MaterialTheme.typography.titleSmall,
@@ -751,12 +628,12 @@ fun HelpFaqScreen(
                             Icon(
                                 imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                 contentDescription = if (isExpanded) "Collapse" else "Expand",
-                                tint = NeonPurpleBright
+                                tint = ZeroXAccentSoft
                             )
                         }
                         AnimatedVisibility(visible = isExpanded) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                HorizontalDivider(color = DarkSurfaceBorder)
+                                HorizontalDivider(color = SurfaceTitaniumBorder)
                                 Text(
                                     text = faq.answer,
                                     style = MaterialTheme.typography.bodySmall,
@@ -769,23 +646,26 @@ fun HelpFaqScreen(
             }
 
             item {
-                GameBoostSurfaceCard(containerColor = DarkSurfaceElevated) {
+                GameBoostSurfaceCard(
+                    containerColor = SurfaceTitaniumElevated,
+                    modifier = Modifier.navigationBarsPadding()
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Still need permission help?", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                            Text("Inspect live Android permission status in Permission Center.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text("Permission Help", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                            Text("Check Android permission status.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         }
                         Button(
                             onClick = onOpenPermissionCenter,
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonPurpleBright),
+                            colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Open", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Open", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

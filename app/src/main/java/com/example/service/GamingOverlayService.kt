@@ -48,8 +48,10 @@ import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
 import com.example.data.DeviceMonitor
+import com.example.data.GameBoostDatabase
 import com.example.data.GamingProtectionEngine
 import com.example.data.NetworkMonitor
+import com.example.data.OverlayConfig
 import com.example.data.OverlayPreferences
 import com.example.data.ProfileType
 import com.example.data.ProtectionSeverity
@@ -89,6 +91,9 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
     private var windowManager: WindowManager? = null
     private var rootContainer: OverlayTouchContainer? = null
     private var composeView: ComposeView? = null
+    private var crosshairView: CrosshairOverlayView? = null
+    private var leftEdgeGuardView: EdgeGuardStripView? = null
+    private var rightEdgeGuardView: EdgeGuardStripView? = null
     private var isForegroundStarted = false
     private var collapseWindowJob: Job? = null
 
@@ -129,6 +134,10 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
     private var thermalHeadroom by mutableStateOf(-1f)
     private var pingMs by mutableStateOf(-1)
     private var jitterMs by mutableStateOf(0)
+    private var packetLossPercent by mutableStateOf(0)
+    private var isNetworkConnected by mutableStateOf(true)
+    private var connectionType by mutableStateOf("Wi-Fi")
+    private var wifiBandLabel by mutableStateOf<String?>(null)
     private var refreshRateHz by mutableStateOf(60f)
     private var protectionAlertHeadline by mutableStateOf<String?>(null)
 
@@ -299,6 +308,16 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
     @androidx.annotation.VisibleForTesting
     internal fun attachedRootForTesting(): android.view.View? = rootContainer
 
+    @androidx.annotation.VisibleForTesting
+    internal fun hasCrosshairWindowForTesting(): Boolean = crosshairView != null
+
+    @androidx.annotation.VisibleForTesting
+    internal fun hasEdgeGuardWindowsForTesting(): Boolean = leftEdgeGuardView != null || rightEdgeGuardView != null
+
+    @androidx.annotation.VisibleForTesting
+    internal fun crosshairLayoutParamsForTesting(): WindowManager.LayoutParams? =
+        crosshairView?.layoutParams as? WindowManager.LayoutParams
+
     override fun onCreate() {
         super.onCreate()
         OverlayPreferences.load(applicationContext)
@@ -340,6 +359,12 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
 
         _isServiceRunning.value = true
         _lastOverlayError.value = null
+        syncAssistOverlayWindows(OverlayPreferences.config.value)
+        serviceScope.launch {
+            OverlayPreferences.config.collect { config ->
+                syncAssistOverlayWindows(config)
+            }
+        }
         startSessionTimer()
         startTelemetryPolling()
     }
@@ -497,9 +522,22 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         lastPingRefreshElapsedMs = now
         serviceScope.launch {
             try {
-                val burst = NetworkMonitor.measurePingStability()
-                pingMs = burst.avgPing
-                jitterMs = burst.jitter
+                val netStats = withContext(Dispatchers.IO) {
+                    NetworkMonitor.getNetworkStats(applicationContext)
+                }
+                isNetworkConnected = netStats.isConnected
+                connectionType = netStats.connectionType
+                wifiBandLabel = netStats.wifiBandLabel
+                if (netStats.isConnected) {
+                    val burst = withContext(Dispatchers.IO) { NetworkMonitor.measurePingStability() }
+                    pingMs = burst.avgPing
+                    jitterMs = burst.jitter
+                    packetLossPercent = burst.packetLossPercent
+                } else {
+                    pingMs = -1
+                    jitterMs = 0
+                    packetLossPercent = 0
+                }
             } catch (_: Exception) {}
         }
     }
@@ -566,12 +604,30 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                         launchMainDestination(ROUTE_AIM, AIM_TAB_TRAINER)
                     }
 
-                    // Probe gateway ping only on first attach (user-triggered taps or panel open with cooldown handle refreshes)
-                    if (firstPass) {
-                        lastPingRefreshElapsedMs = android.os.SystemClock.elapsedRealtime()
-                        val burst = NetworkMonitor.measurePingStability()
-                        pingMs = burst.avgPing
-                        jitterMs = burst.jitter
+                    val netStats = withContext(Dispatchers.IO) {
+                        NetworkMonitor.getNetworkStats(applicationContext)
+                    }
+                    isNetworkConnected = netStats.isConnected
+                    connectionType = netStats.connectionType
+                    wifiBandLabel = netStats.wifiBandLabel
+
+                    val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                    val autoAlertDue = OverlayPreferences.config.value.livePingAlertsEnabled &&
+                        (nowElapsed - lastPingRefreshElapsedMs) >= 15_000L
+
+                    // Probe gateway ping on first attach or periodically while Live Ping Alerts are enabled
+                    if (firstPass || autoAlertDue) {
+                        lastPingRefreshElapsedMs = nowElapsed
+                        if (netStats.isConnected) {
+                            val burst = withContext(Dispatchers.IO) { NetworkMonitor.measurePingStability() }
+                            pingMs = burst.avgPing
+                            jitterMs = burst.jitter
+                            packetLossPercent = burst.packetLossPercent
+                        } else {
+                            pingMs = -1
+                            jitterMs = 0
+                            packetLossPercent = 0
+                        }
                         firstPass = false
                     }
                 } catch (e: CancellationException) {
@@ -838,6 +894,10 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                             thermalHeadroom = thermalHeadroom,
                             pingMs = pingMs,
                             jitterMs = jitterMs,
+                            isNetworkConnected = isNetworkConnected,
+                            connectionType = connectionType,
+                            wifiBandLabel = wifiBandLabel,
+                            packetLossPercent = packetLossPercent,
                             refreshRateHz = refreshRateHz,
                             isCharging = isCharging,
                             triggerPosition = overlayConfig.triggerPosition,
@@ -860,7 +920,24 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                                     else -> ProfileType.BALANCED
                                 }
                                 SmartGamingManager.setTargetProfile(target)
-                                logEvent("Overlay profile switched to ${target.displayName}")
+                                serviceScope.launch {
+                                    val applyResult = SmartGamingManager.switchActiveProfile(
+                                        context = applicationContext,
+                                        profileType = target,
+                                        database = GameBoostDatabase.getDatabase(applicationContext)
+                                    )
+                                    val detail = buildString {
+                                        append("Overlay profile switched to ${target.displayName}")
+                                        if (applyResult.missingPermissions.isNotEmpty()) {
+                                            append(" (missing: ${applyResult.missingPermissions.joinToString()})")
+                                        } else if (applyResult.failedOperations.isNotEmpty()) {
+                                            append(" (declined: ${applyResult.failedOperations.joinToString()})")
+                                        } else {
+                                            append(" (DeviceControlEngine applied)")
+                                        }
+                                    }
+                                    logEvent(detail)
+                                }
                             },
                             onRefreshPing = { refreshPingNow(force = true) },
                             onOpenNetworkTools = { launchMainDestination(ROUTE_NETWORK) },
@@ -877,6 +954,9 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
                                 OverlayPreferences.update(applicationContext) {
                                     it.copy(accentTheme = accent, panelOpacity = opacity, defaultCompactMode = compact)
                                 }
+                            },
+                            onUpdateOverlayConfig = { transform ->
+                                OverlayPreferences.update(applicationContext, transform)
                             },
                             isSystemOverlay = true
                         )
@@ -924,7 +1004,154 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         }
     }
 
+    private fun syncAssistOverlayWindows(config: OverlayConfig) {
+        val wm = windowManager ?: return
+        if (rootContainer == null) return
+
+        val uiContext = rootContainer?.context ?: resolveOverlayUiContext()
+        val density = resources.displayMetrics.density
+        val bounds = getSafeWindowBounds()
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        // 1. Touch-Passthrough Centered Crosshair
+        if (config.crosshairEnabled) {
+            val sizePx = (config.crosshairSizeDp.coerceIn(14, 34) * density).toInt()
+            val lp = WindowManager.LayoutParams(
+                sizePx,
+                sizePx,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.CENTER
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+
+            val view = crosshairView ?: CrosshairOverlayView(uiContext)
+            view.reticleStyle = config.crosshairStyle
+            view.reticleColorName = config.crosshairColor
+            view.reticleOpacity = config.crosshairOpacity
+
+            try {
+                if (crosshairView == null) {
+                    wm.addView(view, lp)
+                    crosshairView = view
+                } else {
+                    wm.updateViewLayout(view, lp)
+                }
+            } catch (t: Throwable) {
+                logEvent("Crosshair window update failed: ${t.javaClass.simpleName}")
+                removeAssistViewSafely(wm, crosshairView)
+                crosshairView = null
+            }
+        } else {
+            removeAssistViewSafely(wm, crosshairView)
+            crosshairView = null
+        }
+
+        // 2. Outer Bezel Edge-Touch Blocker (keeps sidebar edge handle unblocked)
+        if (config.edgeTouchGuardEnabled) {
+            val stripWidthPx = (config.edgeTouchGuardWidthDp.coerceIn(10, 24) * density).toInt()
+            val usableH = (bounds.heightPx - bounds.safeTopPx - bounds.safeBottomPx).coerceAtLeast((160 * density).toInt())
+            val leftHeightPx = (usableH * 0.70f).toInt().coerceAtLeast((120 * density).toInt())
+            val rightHeightPx = (usableH * 0.30f).toInt().coerceAtLeast((80 * density).toInt())
+
+            val leftParams = WindowManager.LayoutParams(
+                stripWidthPx,
+                leftHeightPx,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                x = bounds.safeLeftPx
+                y = 0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+
+            val placeRightAtTop = config.triggerPosition == "Bottom"
+            val rightParams = WindowManager.LayoutParams(
+                stripWidthPx,
+                rightHeightPx,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.END or (if (placeRightAtTop) Gravity.TOP else Gravity.BOTTOM)
+                x = bounds.safeRightPx
+                y = (if (placeRightAtTop) bounds.safeTopPx else bounds.safeBottomPx) + (12 * density).toInt()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+
+            val leftView = leftEdgeGuardView ?: EdgeGuardStripView(uiContext, isRightEdge = false)
+            val rightView = rightEdgeGuardView ?: EdgeGuardStripView(uiContext, isRightEdge = true)
+
+            try {
+                if (leftEdgeGuardView == null) {
+                    wm.addView(leftView, leftParams)
+                    leftEdgeGuardView = leftView
+                } else {
+                    wm.updateViewLayout(leftView, leftParams)
+                }
+                if (rightEdgeGuardView == null) {
+                    wm.addView(rightView, rightParams)
+                    rightEdgeGuardView = rightView
+                } else {
+                    wm.updateViewLayout(rightView, rightParams)
+                }
+            } catch (t: Throwable) {
+                logEvent("Edge Guard window update failed: ${t.javaClass.simpleName}")
+                removeAssistViewSafely(wm, leftEdgeGuardView)
+                removeAssistViewSafely(wm, rightEdgeGuardView)
+                leftEdgeGuardView = null
+                rightEdgeGuardView = null
+            }
+        } else {
+            removeAssistViewSafely(wm, leftEdgeGuardView)
+            removeAssistViewSafely(wm, rightEdgeGuardView)
+            leftEdgeGuardView = null
+            rightEdgeGuardView = null
+        }
+    }
+
+    private fun removeAssistViewSafely(wm: WindowManager?, view: android.view.View?) {
+        if (wm == null || view == null) return
+        try {
+            wm.removeViewImmediate(view)
+        } catch (_: Throwable) {
+            try {
+                wm.removeView(view)
+            } catch (_: Throwable) {}
+        }
+    }
+
     private fun detachOverlayViewsSafely() {
+        removeAssistViewSafely(windowManager, crosshairView)
+        removeAssistViewSafely(windowManager, leftEdgeGuardView)
+        removeAssistViewSafely(windowManager, rightEdgeGuardView)
+        crosshairView = null
+        leftEdgeGuardView = null
+        rightEdgeGuardView = null
         try {
             composeView?.disposeComposition()
         } catch (_: Throwable) {}
@@ -949,6 +1176,7 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         val orientationLabel = if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) "Landscape" else "Portrait"
         logEvent("Screen rotation detected ($orientationLabel) -> Re-anchoring overlay safely")
         updateOverlayWindowParams(open = isSidebarOpen, compact = isCompactMode)
+        syncAssistOverlayWindows(OverlayPreferences.config.value)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -960,6 +1188,7 @@ class GamingOverlayService : Service(), LifecycleOwner, ViewModelStoreOwner, Sav
         isAimTrainerQueued = false
         collapseWindowJob?.cancel()
         collapseWindowJob = null
+        com.example.data.QuickBoostEngine.restoreIfActive(applicationContext)
         logEvent("OverlayService onDestroy() -> Cleaning up WindowManager & resources")
         serviceScope.cancel()
         // Detach WindowManager & ComposeView while LifecycleRegistry is still valid

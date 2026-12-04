@@ -10,13 +10,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +40,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.ConnectionAlertStatus
 import com.example.data.EntitlementState
+import com.example.data.OverlayConfig
+import com.example.data.QuickBoostUiState
 import com.example.ui.theme.*
 import kotlin.math.min
 
@@ -126,9 +133,9 @@ internal fun Modifier.tacticalWingFrame(
         path = innerEdge,
         brush = Brush.verticalGradient(
             listOf(
-                accentColor.copy(alpha = 0.9f),
-                GamingBlue.copy(alpha = 0.55f),
-                accentColor.copy(alpha = 0.9f)
+                accentColor.copy(alpha = 0.90f),
+                MetallicSilverBorder.copy(alpha = 0.65f),
+                accentColor.copy(alpha = 0.90f)
             )
         ),
         style = Stroke(width = strokeW, cap = StrokeCap.Round)
@@ -172,7 +179,7 @@ fun TacticalArcGauge(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = DarkSurface.copy(alpha = 0.88f),
+        color = SurfaceTitanium.copy(alpha = 0.90f),
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
     ) {
         Column(
@@ -189,7 +196,7 @@ fun TacticalArcGauge(
                     val pad = stroke / 2f + 2.dp.toPx()
                     val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                     drawArc(
-                        color = DarkSurfaceBorder,
+                        color = SurfaceTitaniumBorder,
                         startAngle = 140f,
                         sweepAngle = 260f,
                         useCenter = false,
@@ -199,7 +206,7 @@ fun TacticalArcGauge(
                     )
                     drawArc(
                         brush = Brush.sweepGradient(
-                            listOf(accentColor.copy(alpha = 0.65f), accentColor, GamingBlue)
+                            listOf(accentColor.copy(alpha = 0.65f), accentColor, MetallicSilver)
                         ),
                         startAngle = 140f,
                         sweepAngle = (260f * progress.coerceIn(0.05f, 1f)),
@@ -257,6 +264,9 @@ fun LandscapeLeftWing(
     onOpenSensitivityCalc: (() -> Unit)?,
     onRequestAimTrainer: (() -> Unit)?,
     onCancelAimTrainerQueue: (() -> Unit)?,
+    connectionAlertStatus: ConnectionAlertStatus = ConnectionAlertStatus(),
+    isLivePingAlertsEnabled: Boolean = true,
+    onToggleLivePingAlerts: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val wingShape = rememberChamferedWingShape(WingSide.LEFT)
@@ -266,8 +276,8 @@ fun LandscapeLeftWing(
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        DarkBackground.copy(alpha = overlayAlpha.coerceAtLeast(0.86f)),
-                        DeepNavyBg.copy(alpha = (overlayAlpha - 0.04f).coerceAtLeast(0.80f))
+                        GlassSteel.copy(alpha = overlayAlpha.coerceAtLeast(0.88f)),
+                        CanvasMidnightDeep.copy(alpha = (overlayAlpha - 0.03f).coerceAtLeast(0.84f))
                     )
                 )
             )
@@ -292,20 +302,12 @@ fun LandscapeLeftWing(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(accentColor.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.SportsEsports,
-                                contentDescription = "ZeroX BOOST",
-                                tint = accentColor,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                        ZeroXLogoMark(
+                            size = 24.dp,
+                            accentColor = accentColor,
+                            containerColor = GlassSteel,
+                            contentDescriptionText = "ZeroX BOOST"
+                        )
                         Column {
                             Text(
                                 text = "ZeroX BOOST",
@@ -367,6 +369,16 @@ fun LandscapeLeftWing(
                 }
             }
 
+            item {
+                ConnectionAlertPill(
+                    status = connectionAlertStatus,
+                    isAutoAlertEnabled = isLivePingAlertsEnabled,
+                    accentColor = accentColor,
+                    onRefreshPing = onRefreshPing,
+                    onToggleAutoAlerts = onToggleLivePingAlerts
+                )
+            }
+
             if (!protectionAlertHeadline.isNullOrBlank()) {
                 item {
                     Surface(
@@ -415,8 +427,8 @@ fun LandscapeLeftWing(
                                     .height(34.dp)
                                     .clip(RoundedCornerShape(7.dp))
                                     .clickable { onSelectProfile(mode) },
-                                color = if (selected) accentColor.copy(alpha = 0.22f) else DarkSurfaceVariant,
-                                border = BorderStroke(1.dp, if (selected) accentColor else DarkSurfaceBorder),
+                                color = if (selected) accentColor.copy(alpha = 0.22f) else SurfaceTitaniumVariant,
+                                border = BorderStroke(1.dp, if (selected) accentColor else SurfaceTitaniumBorder),
                                 shape = RoundedCornerShape(7.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -460,7 +472,7 @@ fun LandscapeLeftWing(
                                 .testTag("overlay_sensitivity_button"),
                             icon = Icons.Default.Calculate,
                             label = "Sensitivity",
-                            accentColor = NeonPurpleBright,
+                            accentColor = MetallicSilver,
                             onClick = { onOpenSensitivityCalc?.invoke() }
                         )
                         QuickToolButton(
@@ -470,7 +482,7 @@ fun LandscapeLeftWing(
                                 .testTag("overlay_aim_trainer_button"),
                             icon = Icons.Default.GpsFixed,
                             label = if (isAimTrainerQueued) "Queued" else "Aim Trainer",
-                            accentColor = if (isAimTrainerQueued) NeonOrange else NeonRed,
+                            accentColor = if (isAimTrainerQueued) NeonOrange else ZeroXAccentBright,
                             onClick = { onRequestAimTrainer?.invoke() }
                         )
                     }
@@ -537,17 +549,38 @@ fun LandscapeRightWing(
     onSelectAccent: (String) -> Unit,
     onChangeAlpha: (Float) -> Unit,
     onStopService: (() -> Unit)?,
+    showQuickBoostPanel: Boolean = false,
+    quickBoostState: QuickBoostUiState = QuickBoostUiState(),
+    onToggleQuickBoostPanel: (() -> Unit)? = null,
+    onApplyQuickBoost: ((enableDnd: Boolean, reduceBrightness: Boolean) -> Unit)? = null,
+    onApplyQuickBoostWithRotation: ((enableDnd: Boolean, reduceBrightness: Boolean, lockAutoRotate: Boolean) -> Unit)? = null,
+    onRestoreQuickBoost: (() -> Unit)? = null,
+    overlayConfig: OverlayConfig = OverlayConfig(),
+    showCrosshairPanel: Boolean = false,
+    isSystemOverlay: Boolean = false,
+    hasOverlayPermission: Boolean = false,
+    onToggleCrosshairPanel: (() -> Unit)? = null,
+    onUpdateOverlayConfig: (((OverlayConfig) -> OverlayConfig) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val wingShape = rememberChamferedWingShape(WingSide.RIGHT)
+    val rightWingListState = rememberLazyListState()
+    LaunchedEffect(showQuickBoostPanel, showCrosshairPanel) {
+        if (showCrosshairPanel) {
+            val targetIdx = if (showQuickBoostPanel) 4 else 3
+            rightWingListState.animateScrollToItem(targetIdx)
+        } else if (showQuickBoostPanel) {
+            rightWingListState.animateScrollToItem(3)
+        }
+    }
     Box(
         modifier = modifier
             .clip(wingShape)
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        DeepNavyBg.copy(alpha = (overlayAlpha - 0.04f).coerceAtLeast(0.80f)),
-                        DarkBackground.copy(alpha = overlayAlpha.coerceAtLeast(0.86f))
+                        CanvasMidnightDeep.copy(alpha = (overlayAlpha - 0.03f).coerceAtLeast(0.84f)),
+                        GlassSteel.copy(alpha = overlayAlpha.coerceAtLeast(0.88f))
                     )
                 )
             )
@@ -555,6 +588,7 @@ fun LandscapeRightWing(
             .testTag("overlay_right_wing")
     ) {
         LazyColumn(
+            state = rightWingListState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 14.dp)
@@ -617,8 +651,8 @@ fun LandscapeRightWing(
             item {
                 Surface(
                     shape = RoundedCornerShape(9.dp),
-                    color = DarkSurface.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, DarkSurfaceBorder)
+                    color = SurfaceTitanium.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                 ) {
                     Row(
                         modifier = Modifier
@@ -636,7 +670,7 @@ fun LandscapeRightWing(
                             Text(
                                 text = if (pingMs < 0) "N/A" else "${pingMs}ms",
                                 style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                                color = if (jitterMs > 25) NeonOrange else NeonPurpleBright
+                                color = if (jitterMs > 25) NeonOrange else MetallicSilver
                             )
                             Text(
                                 text = if (jitterMs > 0) "±${jitterMs}ms" else "Ping",
@@ -682,6 +716,23 @@ fun LandscapeRightWing(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (onToggleQuickBoostPanel != null) {
+                        QuickBoostTriggerButton(
+                            isExpanded = showQuickBoostPanel,
+                            hasActiveChanges = quickBoostState.hasActiveReversibleChanges,
+                            accentColor = accentColor,
+                            onClick = onToggleQuickBoostPanel
+                        )
+                    }
+                    if (onToggleCrosshairPanel != null) {
+                        CrosshairAndEdgeTriggerButton(
+                            isExpanded = showCrosshairPanel,
+                            isCrosshairActive = overlayConfig.crosshairEnabled,
+                            isEdgeGuardActive = overlayConfig.edgeTouchGuardEnabled,
+                            accentColor = accentColor,
+                            onClick = onToggleCrosshairPanel
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -690,7 +741,7 @@ fun LandscapeRightWing(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp),
-                            icon = Icons.Default.VolumeUp,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
                             label = "Vol +",
                             accentColor = accentColor,
                             onClick = { adjustMusicVolume(context, AudioManager.ADJUST_RAISE) }
@@ -699,7 +750,7 @@ fun LandscapeRightWing(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp),
-                            icon = Icons.Default.VolumeDown,
+                            icon = Icons.AutoMirrored.Filled.VolumeDown,
                             label = "Vol -",
                             accentColor = accentColor,
                             onClick = { adjustMusicVolume(context, AudioManager.ADJUST_LOWER) }
@@ -757,12 +808,41 @@ fun LandscapeRightWing(
                 }
             }
 
+            if (showQuickBoostPanel && (onApplyQuickBoost != null || onApplyQuickBoostWithRotation != null) && onRestoreQuickBoost != null && onToggleQuickBoostPanel != null) {
+                item {
+                    QuickBoostPanel(
+                        state = quickBoostState,
+                        accentColor = accentColor,
+                        onApply = onApplyQuickBoost ?: { dnd, bright ->
+                            onApplyQuickBoostWithRotation?.invoke(dnd, bright, false)
+                            Unit
+                        },
+                        onApplyWithRotation = onApplyQuickBoostWithRotation,
+                        onRestore = onRestoreQuickBoost,
+                        onDismiss = onToggleQuickBoostPanel
+                    )
+                }
+            }
+
+            if (showCrosshairPanel && onUpdateOverlayConfig != null && onToggleCrosshairPanel != null) {
+                item {
+                    CrosshairAndEdgePanel(
+                        config = overlayConfig,
+                        isSystemOverlay = isSystemOverlay,
+                        hasOverlayPermission = hasOverlayPermission,
+                        accentColor = accentColor,
+                        onUpdateConfig = onUpdateOverlayConfig,
+                        onDismiss = onToggleCrosshairPanel
+                    )
+                }
+            }
+
             if (showAppearanceMenu) {
                 item {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = DarkSurface,
-                        border = BorderStroke(1.dp, DarkSurfaceBorder)
+                        color = SurfaceTitanium,
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                     ) {
                         Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -774,8 +854,8 @@ fun LandscapeRightWing(
                                             .weight(1f)
                                             .clip(RoundedCornerShape(6.dp))
                                             .clickable { onSelectAccent(accent) },
-                                        color = if (effectiveAccent == accent) accentColor.copy(alpha = 0.22f) else DarkSurfaceVariant,
-                                        border = BorderStroke(1.dp, if (effectiveAccent == accent) accentColor else DarkSurfaceBorder)
+                                        color = if (effectiveAccent == accent) accentColor.copy(alpha = 0.22f) else SurfaceTitaniumVariant,
+                                        border = BorderStroke(1.dp, if (effectiveAccent == accent) accentColor else SurfaceTitaniumBorder)
                                     ) {
                                         Box(
                                             modifier = Modifier.padding(vertical = 4.dp),

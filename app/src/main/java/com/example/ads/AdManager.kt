@@ -162,14 +162,18 @@ open class DefaultAdManager(
     protected val _adState = MutableStateFlow(AdManagerState())
     override val adState: StateFlow<AdManagerState> = _adState.asStateFlow()
 
-    override fun isAdFreeEntitled(): Boolean = isProEntitlementActive()
+    override fun isAdFreeEntitled(): Boolean = false
+
+    fun isNativeSponsoredSuppressed(): Boolean = isProEntitlementActive()
 
     override fun canDisplayAds(visibilityContext: AdVisibilityContext): Boolean {
-        if (isAdFreeEntitled()) return false
-
         val state = _adState.value
         if (!state.canRequestAds) return false
         if (!state.isNetworkAvailable) return false
+
+        if (visibilityContext.location == AdScreenLocation.REPORTS_NATIVE_SPONSORED && isProEntitlementActive()) {
+            return false
+        }
 
         val isAllowedLocation = when (visibilityContext.location) {
             AdScreenLocation.HOME_DASHBOARD,

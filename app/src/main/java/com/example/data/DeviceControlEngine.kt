@@ -41,6 +41,8 @@ data class DeviceCapabilities(
     val availRamGb: Float = 0f,
     val canWriteSettings: Boolean = false,
     val canAccessDnd: Boolean = false,
+    val isIgnoringBatteryOptimizations: Boolean = false,
+    val isSustainedPerformanceSupported: Boolean = false,
     val isWifiLockSupported: Boolean = true,
     val oemGamingSpace: OemGamingSpaceInfo? = null
 )
@@ -65,6 +67,18 @@ data class RestoreResult(
     val restoredSettings: List<String> = emptyList(),
     val skippedUserModified: List<String> = emptyList(),
     val clearedBaseline: Boolean = false
+)
+
+data class ProfileApplyResult(
+    val profileType: ProfileType,
+    val allAuthorizedApplied: Boolean,
+    val missingPermissions: List<String> = emptyList(),
+    val brightnessApplied: Boolean = false,
+    val timeoutApplied: Boolean = false,
+    val autoRotateApplied: Boolean = false,
+    val dndApplied: Boolean = false,
+    val wifiLockHeld: Boolean = false,
+    val failedOperations: List<String> = emptyList()
 )
 
 data class OptimizationProfile(
@@ -189,6 +203,18 @@ object DeviceControlEngine {
             } else true
         } catch (_: Exception) { false }
 
+        val isIgnoringBatteryOptimizations = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && powerManager != null) {
+                powerManager.isIgnoringBatteryOptimizations(context.packageName)
+            } else true
+        } catch (_: Exception) { false }
+
+        val isSustainedPerformanceSupported = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && powerManager != null) {
+                powerManager.isSustainedPerformanceModeSupported
+            } else false
+        } catch (_: Exception) { false }
+
         val oemInfo = detectOemGamingSpace(context)
 
         return DeviceCapabilities(
@@ -205,9 +231,26 @@ object DeviceControlEngine {
             availRamGb = availRamGb,
             canWriteSettings = canWriteSettings,
             canAccessDnd = canAccessDnd,
+            isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+            isSustainedPerformanceSupported = isSustainedPerformanceSupported,
             isWifiLockSupported = true,
             oemGamingSpace = oemInfo
         )
+    }
+
+    fun applySustainedPerformanceMode(activity: android.app.Activity?, enabled: Boolean): Boolean {
+        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        return try {
+            val pm = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm?.isSustainedPerformanceModeSupported == true) {
+                activity.window?.setSustainedPerformanceMode(enabled)
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun detectOemGamingSpace(context: Context): OemGamingSpaceInfo? {
@@ -380,8 +423,16 @@ object DeviceControlEngine {
         profileType: ProfileType,
         database: GameBoostDatabase,
         onPermissionRequired: (String) -> Unit
-    ): Boolean {
-        val (allAuthorizedApplied, missingPermissions) = withContext(Dispatchers.IO) {
+    ): Boolean = applyProfileDetailed(context, profileType, database, onPermissionRequired).allAuthorizedApplied
+
+    suspend fun applyProfileDetailed(
+        context: Context,
+        profileType: ProfileType,
+        database: GameBoostDatabase,
+        onPermissionRequired: (String) -> Unit
+    ): ProfileApplyResult {
+        val result = withContext(Dispatchers.IO) {
+            val qbHandoff = QuickBoostEngine.consumeOriginalsForProfileHandoff(context)
             val currentState = getCurrentControlState(context)
             val dao = database.deviceControlDao()
             val profile = getProfileDefinition(profileType)
@@ -398,6 +449,26 @@ object DeviceControlEngine {
             } catch (_: Exception) { false }
 
             val willChangeBrightnessLevel = canWrite && profile.targetBrightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            val effectiveOrigBrightnessMode = if (qbHandoff?.brightnessApplied == true && qbHandoff.origBrightnessMode != -1) {
+                qbHandoff.origBrightnessMode
+            } else {
+                currentState.brightnessMode
+            }
+            val effectiveOrigBrightnessLevel = if (qbHandoff?.brightnessApplied == true && qbHandoff.origBrightnessLevel != -1) {
+                qbHandoff.origBrightnessLevel
+            } else {
+                currentState.brightnessLevel
+            }
+            val effectiveOrigDnd = if (qbHandoff?.dndApplied == true && qbHandoff.origDndFilter != -1) {
+                qbHandoff.origDndFilter
+            } else {
+                currentState.dndFilter
+            }
+            val effectiveOrigAutoRotate = if (qbHandoff?.autoRotateApplied == true && qbHandoff.origAutoRotate != -1) {
+                qbHandoff.origAutoRotate
+            } else {
+                currentState.autoRotate
+            }
 
             // 1. Record original baseline ONLY for settings GAMEBOOST will actually modify
             val existingSavedState = dao.getSavedSystemState()
@@ -405,22 +476,24 @@ object DeviceControlEngine {
                 SavedSystemStateEntity(
                     id = "original_state",
                     timestamp = System.currentTimeMillis(),
-                    originalBrightnessMode = if (canWrite) currentState.brightnessMode else -1,
-                    originalBrightnessLevel = if (willChangeBrightnessLevel) currentState.brightnessLevel else -1,
+                    originalBrightnessMode = if (canWrite) effectiveOrigBrightnessMode else -1,
+                    originalBrightnessLevel = if (willChangeBrightnessLevel || qbHandoff?.brightnessApplied == true) {
+                        if (canWrite) effectiveOrigBrightnessLevel else -1
+                    } else -1,
                     originalScreenTimeoutMs = if (canWrite) currentState.screenTimeoutMs else -1,
-                    originalAutoRotate = if (canWrite) currentState.autoRotate else -1,
-                    originalDndFilter = if (canDnd && notificationManager != null) currentState.dndFilter else -1,
+                    originalAutoRotate = if (canWrite) effectiveOrigAutoRotate else -1,
+                    originalDndFilter = if (canDnd && notificationManager != null) effectiveOrigDnd else -1,
                     appliedProfileName = profileType.displayName,
                     lastAppliedTimestamp = System.currentTimeMillis()
                 )
             } else {
                 // Preserve existing original baselines and backfill any newly authorized fields
                 existingSavedState.copy(
-                    originalBrightnessMode = if (existingSavedState.originalBrightnessMode != -1) existingSavedState.originalBrightnessMode else if (canWrite) currentState.brightnessMode else -1,
-                    originalBrightnessLevel = if (existingSavedState.originalBrightnessLevel != -1) existingSavedState.originalBrightnessLevel else if (willChangeBrightnessLevel) currentState.brightnessLevel else -1,
+                    originalBrightnessMode = if (existingSavedState.originalBrightnessMode != -1) existingSavedState.originalBrightnessMode else if (canWrite) effectiveOrigBrightnessMode else -1,
+                    originalBrightnessLevel = if (existingSavedState.originalBrightnessLevel != -1) existingSavedState.originalBrightnessLevel else if (willChangeBrightnessLevel && canWrite) effectiveOrigBrightnessLevel else -1,
                     originalScreenTimeoutMs = if (existingSavedState.originalScreenTimeoutMs != -1) existingSavedState.originalScreenTimeoutMs else if (canWrite) currentState.screenTimeoutMs else -1,
-                    originalAutoRotate = if (existingSavedState.originalAutoRotate != -1) existingSavedState.originalAutoRotate else if (canWrite) currentState.autoRotate else -1,
-                    originalDndFilter = if (existingSavedState.originalDndFilter != -1) existingSavedState.originalDndFilter else if (canDnd && notificationManager != null) currentState.dndFilter else -1,
+                    originalAutoRotate = if (existingSavedState.originalAutoRotate != -1) existingSavedState.originalAutoRotate else if (canWrite) effectiveOrigAutoRotate else -1,
+                    originalDndFilter = if (existingSavedState.originalDndFilter != -1) existingSavedState.originalDndFilter else if (canDnd && notificationManager != null) effectiveOrigDnd else -1,
                     appliedProfileName = profileType.displayName,
                     lastAppliedTimestamp = System.currentTimeMillis()
                 )
@@ -429,32 +502,63 @@ object DeviceControlEngine {
 
             var allApplied = true
             val missingPerms = mutableListOf<String>()
+            val failedOps = mutableListOf<String>()
             var appliedBrightnessMode = -1
             var appliedBrightnessLevel = -1
             var appliedTimeoutMs = -1
             var appliedAutoRotate = -1
             var appliedDndFilter = -1
 
-            // 2. Apply WRITE_SETTINGS adjustments if authorized
+            var brightnessApplied = false
+            var timeoutApplied = false
+            var autoRotateApplied = false
+            var dndApplied = false
+            var wifiLockHeld = false
+
+            // 2. Apply WRITE_SETTINGS adjustments if authorized and verify putInt return values
             if (canWrite) {
                 try {
                     val cr = context.contentResolver
-                    if (Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, profile.targetBrightnessMode)) {
+                    val modeOk = Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, profile.targetBrightnessMode)
+                    if (modeOk) {
                         appliedBrightnessMode = profile.targetBrightnessMode
+                    } else {
+                        allApplied = false
+                        failedOps.add("Screen Brightness Mode")
                     }
-                    if (profile.targetBrightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) {
-                        if (Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, profile.targetBrightnessLevel)) {
-                            appliedBrightnessLevel = profile.targetBrightnessLevel
+
+                    val levelOk = if (profile.targetBrightnessMode == Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) {
+                        Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, profile.targetBrightnessLevel).also { ok ->
+                            if (ok) {
+                                appliedBrightnessLevel = profile.targetBrightnessLevel
+                            } else {
+                                allApplied = false
+                                failedOps.add("Screen Brightness Level")
+                            }
                         }
+                    } else {
+                        true
                     }
-                    if (Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, profile.targetTimeoutMs)) {
+                    brightnessApplied = modeOk && levelOk
+
+                    timeoutApplied = Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, profile.targetTimeoutMs)
+                    if (timeoutApplied) {
                         appliedTimeoutMs = profile.targetTimeoutMs
+                    } else {
+                        allApplied = false
+                        failedOps.add("Screen Timeout")
                     }
-                    if (Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, profile.targetAutoRotate)) {
+
+                    autoRotateApplied = Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, profile.targetAutoRotate)
+                    if (autoRotateApplied) {
                         appliedAutoRotate = profile.targetAutoRotate
+                    } else {
+                        allApplied = false
+                        failedOps.add("Auto-Rotate")
                     }
                 } catch (_: Exception) {
                     allApplied = false
+                    failedOps.add("System Settings Write")
                 }
             } else {
                 allApplied = false
@@ -467,9 +571,11 @@ object DeviceControlEngine {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         notificationManager.setInterruptionFilter(profile.targetDndFilter)
                         appliedDndFilter = profile.targetDndFilter
+                        dndApplied = true
                     }
                 } catch (_: Exception) {
                     allApplied = false
+                    failedOps.add("Do Not Disturb")
                 }
             } else if (!canDnd) {
                 allApplied = false
@@ -485,27 +591,42 @@ object DeviceControlEngine {
                 dndFilter = appliedDndFilter
             )
 
-            // 4. Wi-Fi Low Latency Lock
+            // 4. Wi-Fi Low Latency Lock (verify actual lock acquisition)
             if (profile.enableWifiLock) {
-                acquireWifiLock(context)
+                wifiLockHeld = acquireWifiLock(context)
+                if (!wifiLockHeld) {
+                    allApplied = false
+                    failedOps.add("Wi-Fi Low-Latency Lock")
+                }
             } else {
                 releaseWifiLock()
+                wifiLockHeld = false
             }
 
-            Pair(allApplied, missingPerms.distinct())
+            ProfileApplyResult(
+                profileType = profileType,
+                allAuthorizedApplied = allApplied,
+                missingPermissions = missingPerms.distinct(),
+                brightnessApplied = brightnessApplied,
+                timeoutApplied = timeoutApplied,
+                autoRotateApplied = autoRotateApplied,
+                dndApplied = dndApplied,
+                wifiLockHeld = wifiLockHeld,
+                failedOperations = failedOps.distinct()
+            )
         }
 
-        if (missingPermissions.isNotEmpty()) {
+        if (result.missingPermissions.isNotEmpty()) {
             if (Looper.myLooper() == Looper.getMainLooper()) {
-                missingPermissions.forEach { onPermissionRequired(it) }
+                result.missingPermissions.forEach { onPermissionRequired(it) }
             } else {
                 withContext(Dispatchers.Main) {
-                    missingPermissions.forEach { onPermissionRequired(it) }
+                    result.missingPermissions.forEach { onPermissionRequired(it) }
                 }
             }
         }
 
-        return allAuthorizedApplied
+        return result
     }
 
     suspend fun restoreOriginalSettings(
@@ -517,6 +638,9 @@ object DeviceControlEngine {
         context: Context,
         database: GameBoostDatabase
     ): RestoreResult = withContext(Dispatchers.IO) {
+        // Restore any active Quick Boost overrides first so DeviceControlEngine checks against session targets accurately
+        QuickBoostEngine.restoreIfActive(context)
+
         val dao = database.deviceControlDao()
         val savedState = dao.getSavedSystemState() ?: run {
             releaseWifiLock()
@@ -553,12 +677,14 @@ object DeviceControlEngine {
                     } else {
                         var didRestoreBrightness = false
                         if (savedState.originalBrightnessMode != -1) {
-                            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, savedState.originalBrightnessMode)
-                            didRestoreBrightness = true
+                            if (Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, savedState.originalBrightnessMode)) {
+                                didRestoreBrightness = true
+                            }
                         }
                         if (savedState.originalBrightnessLevel != -1) {
-                            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, savedState.originalBrightnessLevel)
-                            didRestoreBrightness = true
+                            if (Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, savedState.originalBrightnessLevel)) {
+                                didRestoreBrightness = true
+                            }
                         }
                         if (didRestoreBrightness) restoredSettings.add("Screen Brightness")
                     }
@@ -568,8 +694,9 @@ object DeviceControlEngine {
                     if (targets.timeoutMs != -1 && currentState.screenTimeoutMs != targets.timeoutMs) {
                         skippedUserModified.add("Screen Timeout")
                     } else {
-                        Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, savedState.originalScreenTimeoutMs)
-                        restoredSettings.add("Screen Timeout")
+                        if (Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, savedState.originalScreenTimeoutMs)) {
+                            restoredSettings.add("Screen Timeout")
+                        }
                     }
                 }
 
@@ -577,8 +704,9 @@ object DeviceControlEngine {
                     if (targets.autoRotate != -1 && currentState.autoRotate != targets.autoRotate) {
                         skippedUserModified.add("Auto-Rotate")
                     } else {
-                        Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, savedState.originalAutoRotate)
-                        restoredSettings.add("Auto-Rotate")
+                        if (Settings.System.putInt(cr, Settings.System.ACCELEROMETER_ROTATION, savedState.originalAutoRotate)) {
+                            restoredSettings.add("Auto-Rotate")
+                        }
                     }
                 }
             } catch (_: Exception) {}
@@ -693,11 +821,13 @@ object DeviceControlEngine {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return false
         return try {
             val cr = context.contentResolver
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, mode)
-            if (mode == Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) {
+            val modeOk = Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, mode)
+            val levelOk = if (mode == Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) {
                 Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, level.coerceIn(1, 255))
+            } else {
+                true
             }
-            true
+            modeOk && levelOk
         } catch (_: Exception) { false }
     }
 
@@ -705,7 +835,6 @@ object DeviceControlEngine {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return false
         return try {
             Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, timeoutMs)
-            true
         } catch (_: Exception) { false }
     }
 
@@ -713,7 +842,6 @@ object DeviceControlEngine {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(context)) return false
         return try {
             Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, rotate)
-            true
         } catch (_: Exception) { false }
     }
 
@@ -728,23 +856,26 @@ object DeviceControlEngine {
         } catch (_: Exception) { false }
     }
 
-    fun acquireWifiLock(context: Context) {
-        if (wifiLock?.isHeld == true) return
-        try {
+    fun acquireWifiLock(context: Context): Boolean {
+        if (wifiLock?.isHeld == true) return true
+        return try {
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            if (wifiManager != null) {
-                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                } else {
-                    @Suppress("DEPRECATION")
-                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
-                }
-                wifiLock = wifiManager.createWifiLock(mode, "ZeroXBoost_WifiLock").apply {
-                    setReferenceCounted(false)
-                    acquire()
-                }
+                ?: return false
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
             }
-        } catch (_: Exception) {}
+            wifiLock = wifiManager.createWifiLock(mode, "ZeroXBoost_WifiLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            wifiLock?.isHeld == true
+        } catch (_: Exception) {
+            wifiLock = null
+            false
+        }
     }
 
     fun releaseWifiLock() {

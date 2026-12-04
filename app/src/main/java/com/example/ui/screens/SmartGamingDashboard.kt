@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.*
 import com.example.smartgaming.AutopilotState
 import com.example.smartgaming.BackgroundAppItem
@@ -86,8 +88,8 @@ fun SmartGamingDashboard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = DarkSurfaceElevated,
-                        border = BorderStroke(1.dp, DarkSurfaceBorder),
+                        color = SurfaceTitaniumElevated,
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(12.dp))
@@ -95,29 +97,22 @@ fun SmartGamingDashboard(
                             .testTag("autopilot_back_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = NeonCyan, modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary, modifier = Modifier.size(20.dp))
                         }
                     }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "ZEROX GAMING AUTOPILOT",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = NeonPurpleBright,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.1.sp
-                        )
-                        Text(
-                            text = "Game Space Session Profiles & Safe System Tuning",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-                    }
+                    Text(
+                        text = "ZEROX GAMING AUTOPILOT",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp
+                    )
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = DarkSurfaceElevated,
-                        border = BorderStroke(1.dp, DarkSurfaceBorder),
+                        color = SurfaceTitaniumElevated,
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(12.dp))
@@ -128,7 +123,7 @@ fun SmartGamingDashboard(
                             .testTag("autopilot_refresh_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = TextSecondary, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = ZeroXAccentBright, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -137,8 +132,11 @@ fun SmartGamingDashboard(
             // Autopilot Master Switch Hero Card
             item {
                 GameBoostHeroCard(
-                    accentStart = NeonPurple,
-                    accentEnd = NeonCyan,
+                    accentStart = ZeroXAccentBright,
+                    accentEnd = MetallicSilver,
+                    backgroundResId = R.drawable.img_gaming_arena_banner,
+                    rightAlignedArtwork = true,
+                    artworkAspectRatio = 16f / 9f,
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     Row(
@@ -151,38 +149,34 @@ fun SmartGamingDashboard(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (autopilotState.isAutopilotEnabled)
-                                            Brush.linearGradient(listOf(NeonPurple, NeonCyan))
-                                        else
-                                            Brush.linearGradient(listOf(DarkSurfaceBorder, DarkSurfaceVariant))
-                                    ),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                modifier = Modifier.size(42.dp),
+                                shape = CircleShape,
+                                color = if (autopilotState.isAutopilotEnabled) ZeroXAccent.copy(alpha = 0.24f) else SurfaceTitaniumVariant,
+                                border = BorderStroke(1.dp, if (autopilotState.isAutopilotEnabled) ZeroXAccentBright else SurfaceTitaniumBorder)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoMode,
-                                    contentDescription = null,
-                                    tint = if (autopilotState.isAutopilotEnabled) Color.White else TextSecondary,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoMode,
+                                        contentDescription = null,
+                                        tint = if (autopilotState.isAutopilotEnabled) ZeroXAccentBright else TextSecondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                             Column {
                                 Text(
-                                    text = "PRE-GAME PROFILE MASTER",
+                                    text = "Autopilot",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = if (autopilotState.isAutopilotEnabled) NeonPurpleBright else TextPrimary,
-                                    fontWeight = FontWeight.Bold
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = when {
-                                        autopilotState.isSessionActive && autopilotState.wasAutoDetected -> "Auto-detected active game session"
-                                        autopilotState.isSessionActive -> "Manual game session active"
-                                        autopilotState.isAutopilotEnabled -> "Armed for ZeroX session launches"
-                                        else -> "Manual profile mode"
+                                        autopilotState.isSessionActive && autopilotState.wasAutoDetected -> "Auto session active"
+                                        autopilotState.isSessionActive -> "Manual session active"
+                                        autopilotState.isAutopilotEnabled -> "Armed for launch"
+                                        else -> "Manual"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
@@ -195,15 +189,15 @@ fun SmartGamingDashboard(
                             onCheckedChange = { onToggleAutopilotMaster(it) },
                             modifier = Modifier.testTag("autopilot_master_switch"),
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.Black,
-                                checkedTrackColor = NeonCyan,
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = ZeroXAccent,
                                 uncheckedThumbColor = TextSecondary,
-                                uncheckedTrackColor = DarkSurfaceVariant
+                                uncheckedTrackColor = SurfaceTitaniumVariant
                             )
                         )
                     }
 
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
                     // Active Target Game Selector
                     Row(
@@ -214,8 +208,8 @@ fun SmartGamingDashboard(
                         Text("Target Game", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorderBright),
+                            color = GlassSteel,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
                             modifier = Modifier
                                 .clickable(enabled = gameProfiles.isNotEmpty()) {
                                     isGameSelectorExpanded = !isGameSelectorExpanded
@@ -230,8 +224,8 @@ fun SmartGamingDashboard(
                                 Text(
                                     text = autopilotState.targetGameTitle,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = NeonCyan,
-                                    fontWeight = FontWeight.Bold
+                                    color = ZeroXAccentSoft,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 if (gameProfiles.isNotEmpty()) {
                                     Icon(
@@ -248,8 +242,8 @@ fun SmartGamingDashboard(
                     AnimatedVisibility(visible = isGameSelectorExpanded && gameProfiles.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorder),
+                            color = SurfaceTitaniumElevated,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -257,7 +251,7 @@ fun SmartGamingDashboard(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "Select game (loads & remembers its profile):",
+                                    text = "Choose game:",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted
                                 )
@@ -279,7 +273,7 @@ fun SmartGamingDashboard(
                                         Text(
                                             text = game.name,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (isCurrent) NeonCyan else TextPrimary,
+                                            color = if (isCurrent) ZeroXAccentBright else TextPrimary,
                                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
                                         )
                                         Text(
@@ -295,8 +289,8 @@ fun SmartGamingDashboard(
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = DarkSurfaceElevated,
-                        border = BorderStroke(1.dp, DarkSurfaceBorder),
+                        color = SurfaceTitaniumElevated,
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -359,7 +353,7 @@ fun SmartGamingDashboard(
 
                     if (!autopilotState.isSessionActive) {
                         PrimaryGradientButton(
-                            text = "ACTIVATE ${autopilotState.activeProfile.autopilotTitle.uppercase()}",
+                            text = "START ${autopilotState.activeProfile.autopilotTitle.uppercase()}",
                             icon = Icons.Default.PlayArrow,
                             onClick = { onStartSession(autopilotState.activeProfile) },
                             modifier = Modifier.testTag("autopilot_session_button")
@@ -378,7 +372,7 @@ fun SmartGamingDashboard(
                             Icon(Icons.Default.Stop, contentDescription = null, tint = NeonRed)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "STOP SESSION & RESTORE SETTINGS",
+                                text = "STOP & RESTORE",
                                 color = NeonRed,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
@@ -393,11 +387,11 @@ fun SmartGamingDashboard(
                 val sevColor = when (protectionStatus.overallSeverity) {
                     ProtectionSeverity.CRITICAL -> NeonRed
                     ProtectionSeverity.WARNING -> NeonOrange
-                    ProtectionSeverity.ADVISORY -> NeonCyan
+                    ProtectionSeverity.ADVISORY -> MetallicSilver
                     ProtectionSeverity.SAFE -> NeonGreen
                 }
                 GameBoostSurfaceCard(
-                    containerColor = DarkSurface,
+                    containerColor = SurfaceTitanium,
                     borderColor = sevColor.copy(alpha = 0.45f)
                 ) {
                     Row(
@@ -408,7 +402,7 @@ fun SmartGamingDashboard(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Shield, contentDescription = null, tint = sevColor, modifier = Modifier.size(20.dp))
                             Text(
-                                text = "Smart Protection: ${protectionStatus.headline}",
+                                text = protectionStatus.headline,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = sevColor,
                                 fontWeight = FontWeight.Bold
@@ -438,8 +432,8 @@ fun SmartGamingDashboard(
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorder),
+                            color = SurfaceTitaniumElevated,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -449,8 +443,8 @@ fun SmartGamingDashboard(
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorder),
+                            color = SurfaceTitaniumElevated,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -462,7 +456,7 @@ fun SmartGamingDashboard(
 
                     if (protectionStatus.alerts.isEmpty()) {
                         Text(
-                            text = "Battery health (${protectionStatus.batteryHealthLabel}), OS thermal status (${deviceStats.powerManagerThermalStatus}), and power headroom are normal.",
+                            text = "Battery: ${protectionStatus.batteryHealthLabel} · Thermal: ${deviceStats.powerManagerThermalStatus}",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -470,14 +464,14 @@ fun SmartGamingDashboard(
                         protectionStatus.alerts.forEach { alert ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = DarkSurfaceElevated,
-                                border = BorderStroke(1.dp, DarkSurfaceBorder),
+                                color = SurfaceTitaniumElevated,
+                                border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(alert.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                     Text(alert.message, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                    Text("Recommendation: ${alert.recommendation}", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                                    Text("Recommendation: ${alert.recommendation}", style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft)
                                 }
                             }
                         }
@@ -487,7 +481,7 @@ fun SmartGamingDashboard(
 
             // Optimization Profiles Selector
             item {
-                SectionLabel(text = "Optimization Profiles", accentColor = NeonCyan)
+                SectionLabel(text = "Profiles", accentColor = ZeroXAccentBright)
             }
 
             item {
@@ -507,13 +501,13 @@ fun SmartGamingDashboard(
                                 .clickable { onSelectProfile(profile) }
                                 .testTag("autopilot_profile_${profile.name.lowercase()}")
                                 .border(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) NeonCyan else DarkSurfaceBorder,
+                                    width = 1.dp,
+                                    color = if (isSelected) ZeroXAccentBright else SurfaceTitaniumBorder,
                                     shape = RoundedCornerShape(14.dp)
                                 ),
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) GamingBlue.copy(alpha = 0.2f) else DarkSurface
+                                containerColor = if (isSelected) ZeroXAccent.copy(alpha = 0.22f) else SurfaceTitanium
                             )
                         ) {
                             Column(
@@ -524,14 +518,14 @@ fun SmartGamingDashboard(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = if (isSelected) NeonCyan else TextSecondary,
+                                    tint = if (isSelected) ZeroXAccentBright else TextSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
                                     text = profile.autopilotTitle,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) NeonCyan else TextPrimary,
-                                    fontWeight = FontWeight.Bold
+                                    color = if (isSelected) TextPrimary else TextSecondary,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             }
                         }
@@ -539,46 +533,70 @@ fun SmartGamingDashboard(
                 }
             }
 
-            // Profile Details & Honest Settings
+            // Profile Details & Honest Settings (progressive disclosure)
             item {
                 val profileDef = DeviceControlEngine.getProfileDefinition(autopilotState.activeProfile)
-                GameBoostSurfaceCard(containerColor = DarkSurfaceElevated, borderColor = DarkSurfaceBorder) {
-                    Text(
-                        text = "Active Profile: ${autopilotState.activeProfile.autopilotTitle}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = NeonCyan
-                    )
-                    Text(
-                        text = profileDef.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "Supported System Adjustments:\n" + profileDef.appliedAuthorizedSettings.joinToString("\n") { "• $it" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Note: In-game sensitivity, graphics presets, and FPS limits are not modified automatically due to Android sandboxing.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted
-                    )
-
-                    if (autopilotState.isSessionActive && (autopilotState.appliedSettings.isNotEmpty() || autopilotState.skippedSettings.isNotEmpty())) {
-                        HorizontalDivider(color = DarkSurfaceBorder)
-                        if (autopilotState.appliedSettings.isNotEmpty()) {
+                var isProfileDetailsExpanded by remember { mutableStateOf(false) }
+                GameBoostSurfaceCard(containerColor = SurfaceTitaniumElevated, borderColor = SurfaceTitaniumBorder) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { isProfileDetailsExpanded = !isProfileDetailsExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Applied Now:\n" + autopilotState.appliedSettings.joinToString("\n") { "✓ $it" },
+                                text = "Profile Details",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ZeroXAccentSoft
+                            )
+                            Text(
+                                text = profileDef.description,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = NeonGreen
+                                color = TextSecondary
                             )
                         }
-                        if (autopilotState.skippedSettings.isNotEmpty()) {
+                        Icon(
+                            imageVector = if (isProfileDetailsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = "Toggle profile details",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isProfileDetailsExpanded || autopilotState.isSessionActive) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HorizontalDivider(color = SurfaceTitaniumBorder)
                             Text(
-                                text = "Skipped / Unchanged:\n" + autopilotState.skippedSettings.joinToString("\n") { "• $it" },
+                                text = "System Controls:\n" + profileDef.appliedAuthorizedSettings.joinToString("\n") { "• $it" },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = NeonOrange
+                                color = TextPrimary
                             )
+                            Text(
+                                text = "In-game graphics & FPS are untouched due to Android sandboxing.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+
+                            if (autopilotState.isSessionActive && (autopilotState.appliedSettings.isNotEmpty() || autopilotState.skippedSettings.isNotEmpty())) {
+                                HorizontalDivider(color = SurfaceTitaniumBorder)
+                                if (autopilotState.appliedSettings.isNotEmpty()) {
+                                    Text(
+                                        text = "Applied:\n" + autopilotState.appliedSettings.joinToString("\n") { "✓ $it" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NeonGreen
+                                    )
+                                }
+                                if (autopilotState.skippedSettings.isNotEmpty()) {
+                                    Text(
+                                        text = "Skipped:\n" + autopilotState.skippedSettings.joinToString("\n") { "• $it" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NeonOrange
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -586,11 +604,11 @@ fun SmartGamingDashboard(
 
             // Permissions Status Card
             item {
-                GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+                GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { isPermissionGuideExpanded = !isPermissionGuideExpanded }
                             .testTag("autopilot_permissions_header"),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -598,7 +616,7 @@ fun SmartGamingDashboard(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(18.dp))
-                            Text("Official Android Permissions Status", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                            Text("Permissions", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         }
                         Icon(
                             imageVector = if (isPermissionGuideExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -616,7 +634,7 @@ fun SmartGamingDashboard(
                         PermissionStatusRow(
                             label = "Modify System Settings",
                             isGranted = canWrite,
-                            description = "Required to adjust screen brightness and display timeout automatically.",
+                            description = "Adjust brightness and display timeout automatically.",
                             onFix = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                                     val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
@@ -629,9 +647,9 @@ fun SmartGamingDashboard(
                         )
 
                         PermissionStatusRow(
-                            label = "Do Not Disturb (Notification Policy)",
+                            label = "Do Not Disturb Access",
                             isGranted = canDnd,
-                            description = "Required to suppress notification rings and alerts during matches.",
+                            description = "Silence notifications during gaming sessions.",
                             onFix = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                                     val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
@@ -647,18 +665,18 @@ fun SmartGamingDashboard(
 
             // Background Activity Manager
             item {
-                GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+                GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { isBackgroundSectionExpanded = !isBackgroundSectionExpanded },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Apps, contentDescription = null, tint = NeonOrange, modifier = Modifier.size(18.dp))
-                            Text("Background Activity Manager", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                            Text("Background Apps", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                         }
                         Icon(
                             imageVector = if (isBackgroundSectionExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -668,27 +686,20 @@ fun SmartGamingDashboard(
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = DarkSurfaceElevated,
-                        border = BorderStroke(1.dp, DarkSurfaceBorder)
-                    ) {
-                        Text(
-                            text = "NOTICE: Standard Android applications cannot force-stop other apps due to sandbox security. Tap a shortcut below to open Android Settings and set heavy apps' Battery Usage to 'Restricted' manually.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-
                     if (isBackgroundSectionExpanded) {
+                        Text(
+                            text = "Android blocks force-stopping other apps. Tap an app to restrict background battery.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
                         if (backgroundApps.isEmpty()) {
-                            Text("No background processes detected or apps isolated by Android.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                            Text("No background apps accessible.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         } else {
                             backgroundApps.take(6).forEach { app ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { onOpenAppSettings(context, app.packageName) }
                                         .padding(vertical = 8.dp),
@@ -699,9 +710,9 @@ fun SmartGamingDashboard(
                                         Text(app.appName, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                         Text(app.advice, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                                     }
-                                    Icon(Icons.Default.OpenInNew, contentDescription = "Manage", tint = NeonCyan, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Manage", tint = ZeroXAccentSoft, modifier = Modifier.size(16.dp))
                                 }
-                                HorizontalDivider(color = DarkSurfaceBorder.copy(alpha = 0.5f))
+                                HorizontalDivider(color = SurfaceTitaniumBorder.copy(alpha = 0.5f))
                             }
                         }
                     }
@@ -744,7 +755,7 @@ private fun PermissionStatusRow(
                 onClick = onFix,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Authorize", color = NeonCyan, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Authorize", color = ZeroXAccentBright, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
         } else {
             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(18.dp))

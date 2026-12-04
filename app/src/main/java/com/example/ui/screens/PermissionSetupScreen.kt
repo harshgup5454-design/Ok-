@@ -9,29 +9,21 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.R
 import com.example.data.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -138,8 +129,8 @@ fun PermissionSetupScreen(
             containerColor = Color.Transparent,
             bottomBar = {
                 Surface(
-                    color = DarkSurface.copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, DarkSurfaceBorder),
+                    color = GlassSteel.copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                     tonalElevation = 8.dp
                 ) {
                     Column(
@@ -165,7 +156,7 @@ fun PermissionSetupScreen(
                                         .heightIn(min = 50.dp)
                                         .testTag("onboarding_skip_button"),
                                     shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, DarkSurfaceBorderBright),
+                                    border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary)
                                 ) {
                                     Text("Skip for Now", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -177,7 +168,7 @@ fun PermissionSetupScreen(
                                         OnboardingPreferences.setCompleted(context, true)
                                         onFinishSetup()
                                     },
-                                    icon = Icons.Default.ArrowForward,
+                                    icon = Icons.AutoMirrored.Filled.ArrowForward,
                                     modifier = Modifier
                                         .weight(1.2f)
                                         .testTag("onboarding_continue_button")
@@ -216,33 +207,20 @@ fun PermissionSetupScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.gameboost_logo),
-                                        contentDescription = "ZeroX Boost",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color.Black)
-                                            .border(
-                                                1.5.dp,
-                                                Brush.linearGradient(listOf(NeonPurple, NeonCyan)),
-                                                RoundedCornerShape(10.dp)
-                                            )
-                                            .padding(3.dp)
-                                    )
+                                    ZeroXLogoMark(size = 38.dp)
                                     Column {
                                         Text(
                                             text = "FIRST-TIME SETUP",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = NeonPurpleBright,
+                                            color = ZeroXAccentSoft,
                                             letterSpacing = 1.2.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "Welcome to ZeroX Boost",
+                                            text = "ZeroX Boost",
                                             style = MaterialTheme.typography.titleLarge,
-                                            color = TextPrimary
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -253,38 +231,13 @@ fun PermissionSetupScreen(
                                         .size(48.dp)
                                         .testTag("permission_recheck_button")
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Re-check Permissions", tint = NeonCyan)
+                                    Icon(Icons.Default.Refresh, contentDescription = "Re-check Permissions", tint = TextPrimary)
                                 }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                OnboardingHighlightPill(
-                                    modifier = Modifier.weight(1f),
-                                    icon = Icons.Default.Speed,
-                                    tint = NeonCyan,
-                                    title = "Telemetry"
-                                )
-                                OnboardingHighlightPill(
-                                    modifier = Modifier.weight(1f),
-                                    icon = Icons.Default.Layers,
-                                    tint = ElectricBlue,
-                                    title = "Sidebar HUD"
-                                )
-                                OnboardingHighlightPill(
-                                    modifier = Modifier.weight(1f),
-                                    icon = Icons.Default.Restore,
-                                    tint = NeonPurpleBright,
-                                    title = "Autopilot"
-                                )
                             }
                         }
                     } else {
                         GameBoostScreenHeader(
-                            title = "Permission Center",
-                            subtitle = "Live Android permission audit & transparent purpose",
+                            title = "Permissions",
                             onBackClick = onFinishSetup,
                             backButtonTestTag = "permission_center_back_button",
                             trailingContent = {
@@ -294,7 +247,7 @@ fun PermissionSetupScreen(
                                         .size(48.dp)
                                         .testTag("permission_recheck_button")
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Re-check Permissions", tint = NeonCyan)
+                                    Icon(Icons.Default.Refresh, contentDescription = "Re-check Permissions", tint = TextPrimary)
                                 }
                             }
                         )
@@ -303,7 +256,9 @@ fun PermissionSetupScreen(
 
                 item {
                     GameBoostHeroCard(
-                        contentPadding = PaddingValues(12.dp)
+                        accentStart = ZeroXAccentBright,
+                        accentEnd = MetallicSilver,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -312,15 +267,16 @@ fun PermissionSetupScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Permission Readiness",
+                                    text = "Readiness",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = if (audit.hasOverlayPermission) {
-                                        "Overlay ready — optional Autopilot permissions available anytime."
+                                        "Overlay ready."
                                     } else {
-                                        "Overlay is needed for the floating sidebar. Others are optional."
+                                        "Allow Overlay for sidebar. Others are optional."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
@@ -337,10 +293,10 @@ fun PermissionSetupScreen(
                             progress = { readinessProgress.coerceIn(0.05f, 1f) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = if (audit.hasOverlayPermission) NeonGreen else NeonCyan,
-                            trackColor = DarkSurfaceVariant
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = if (audit.hasOverlayPermission) NeonGreen else ZeroXAccentBright,
+                            trackColor = SurfaceTitaniumVariant
                         )
                     }
                 }
@@ -364,14 +320,14 @@ fun PermissionSetupScreen(
                 }
 
                 item {
-                    GameBoostSurfaceCard(containerColor = DarkSurfaceElevated) {
+                    GameBoostSurfaceCard(containerColor = SurfaceTitaniumElevated) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "Privacy Promise: Diagnostics, Game Space launching, Benchmark Lab, Network Intelligence, and Aim Lab work with zero special permissions. No personal data is ever collected or uploaded.",
+                                text = "Local-only permissions. Zero personal data collected or uploaded.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -386,7 +342,7 @@ fun PermissionSetupScreen(
         val settingsManaged = !item.isRuntimePermission || item.isPermanentlyDenied
         AlertDialog(
             onDismissRequest = { activeRationaleItem = null },
-            containerColor = DarkSurface,
+            containerColor = SurfaceTitaniumElevated,
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier.testTag("permission_rationale_dialog"),
             title = {
@@ -396,11 +352,11 @@ fun PermissionSetupScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = NeonCyan.copy(alpha = 0.14f),
+                        color = ZeroXAccent.copy(alpha = 0.20f),
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Security, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(20.dp))
                         }
                     }
                     Text(
@@ -419,8 +375,8 @@ fun PermissionSetupScreen(
                     )
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = DarkSurfaceVariant,
-                        border = BorderStroke(1.dp, DarkSurfaceBorder)
+                        color = SurfaceTitaniumVariant,
+                        border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                     ) {
                         Text(
                             text = item.settingsStepHint,
@@ -438,7 +394,7 @@ fun PermissionSetupScreen(
                         activeRationaleItem = null
                         triggerPermissionAction(target)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -451,8 +407,8 @@ fun PermissionSetupScreen(
                     }
                     Text(
                         text = confirmLabel,
-                        color = Color.Black,
-                        fontWeight = FontWeight.Bold
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             },
@@ -471,36 +427,6 @@ fun PermissionSetupScreen(
 }
 
 @Composable
-private fun OnboardingHighlightPill(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    tint: Color,
-    title: String
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = DarkSurface,
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun PermissionControlCard(
     item: PermissionDescriptor,
     onActionClick: () -> Unit,
@@ -509,27 +435,28 @@ private fun PermissionControlCard(
     val keySlug = item.type.name.lowercase(Locale.US)
     val badgeColor = when (item.status) {
         PermissionStatus.GRANTED -> NeonGreen
-        PermissionStatus.NOT_GRANTED -> if (item.isRequiredForOverlay) NeonOrange else NeonCyan
+        PermissionStatus.NOT_GRANTED -> if (item.isRequiredForOverlay) NeonOrange else TextSecondary
         PermissionStatus.NOT_APPLICABLE -> TextMuted
     }
 
     GameBoostSurfaceCard(
         modifier = Modifier.testTag("permission_card_$keySlug"),
-        borderColor = if (item.status == PermissionStatus.GRANTED) NeonGreen.copy(alpha = 0.35f) else DarkSurfaceBorder
+        borderColor = if (item.status == PermissionStatus.GRANTED) NeonGreen.copy(alpha = 0.35f) else SurfaceTitaniumBorder
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = if (item.isRequiredForOverlay) "Essential for Overlay • ${item.featurePurpose}" else item.featurePurpose,
+                    text = if (item.isRequiredForOverlay) "Required for Sidebar • ${item.featurePurpose}" else item.featurePurpose,
                     style = MaterialTheme.typography.labelSmall,
                     color = if (item.isRequiredForOverlay) NeonOrange else TextMuted
                 )
@@ -547,7 +474,9 @@ private fun PermissionControlCard(
         Text(
             text = item.rationale,
             style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
+            color = TextSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
 
         when (item.status) {
@@ -558,11 +487,11 @@ private fun PermissionControlCard(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag("permission_action_$keySlug"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent)
                 ) {
-                    val actionLabel = if (item.isPermanentlyDenied) "Open App Settings" else "Enable ${item.title}"
-                    Text(actionLabel, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    val actionLabel = if (item.isPermanentlyDenied) "Open App Settings" else "Enable"
+                    Text(actionLabel, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                 }
             }
             PermissionStatus.GRANTED -> {

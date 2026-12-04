@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ads.*
@@ -103,37 +105,36 @@ fun AimIntelligenceScreen(
         ) {
             item {
                 GameBoostScreenHeader(
-                    title = "SMART AIM & CONTROL",
-                    subtitle = "Sensitivity calculator, gyro calibration & precision trainer",
+                    title = "Aim & Control",
                     icon = Icons.Default.GpsFixed,
-                    iconTint = NeonRed,
+                    iconTint = ZeroXAccentBright,
                     onBackClick = onBackClick,
                     backButtonTestTag = "aim_back_button"
                 )
             }
 
-            // Styled Sub-Tabs (2 compact rows inside DarkSurface card)
+            // Styled Sub-Tabs (2 compact rows inside SurfaceTitanium card)
             item {
                 GameBoostSurfaceCard(
-                    containerColor = DarkSurface,
-                    borderColor = DarkSurfaceBorder,
+                    containerColor = SurfaceTitanium,
+                    borderColor = SurfaceTitaniumBorder,
                     contentPadding = PaddingValues(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        AimTabPill("Presets", selectedTab == 0, NeonCyan, { selectedTab = 0 }, Modifier.weight(1f))
-                        AimTabPill("Calculator", selectedTab == 1, NeonPurpleBright, { selectedTab = 1 }, Modifier.weight(1f))
-                        AimTabPill("Rotation", selectedTab == 2, NeonGreen, { selectedTab = 2 }, Modifier.weight(1f))
+                        AimTabPill("Presets", selectedTab == 0, ZeroXAccentBright, { selectedTab = 0 }, Modifier.weight(1f))
+                        AimTabPill("Calculator", selectedTab == 1, ZeroXAccentBright, { selectedTab = 1 }, Modifier.weight(1f))
+                        AimTabPill("Rotation", selectedTab == 2, ZeroXAccentBright, { selectedTab = 2 }, Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        AimTabPill("Aim Lab", selectedTab == 3, NeonRed, { selectedTab = 3 }, Modifier.weight(1f))
-                        AimTabPill("Analytics", selectedTab == 4, NeonPurpleBright, { selectedTab = 4 }, Modifier.weight(1f))
-                        AimTabPill("HUD Guide", selectedTab == 5, NeonCyan, { selectedTab = 5 }, Modifier.weight(1f))
+                        AimTabPill("Aim Lab", selectedTab == 3, ZeroXAccentBright, { selectedTab = 3 }, Modifier.weight(1f))
+                        AimTabPill("Analytics", selectedTab == 4, ZeroXAccentBright, { selectedTab = 4 }, Modifier.weight(1f))
+                        AimTabPill("HUD Guide", selectedTab == 5, ZeroXAccentBright, { selectedTab = 5 }, Modifier.weight(1f))
                     }
                 }
             }
@@ -181,7 +182,7 @@ fun AimIntelligenceScreen(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            containerColor = DarkSurfaceElevated,
+            containerColor = SurfaceTitaniumElevated,
             title = { Text("Export Sensitivity Profiles", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,13 +209,17 @@ fun AimIntelligenceScreen(
                         android.widget.Toast.makeText(context, "Profiles JSON copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
                         showExportDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Copy JSON", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Copy JSON", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) {
+                TextButton(
+                    onClick = { showExportDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Close", color = TextSecondary)
                 }
             }
@@ -224,7 +229,7 @@ fun AimIntelligenceScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
-            containerColor = DarkSurfaceElevated,
+            containerColor = SurfaceTitaniumElevated,
             title = { Text("Import Sensitivity Profiles", style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -255,13 +260,17 @@ fun AimIntelligenceScreen(
                             android.widget.Toast.makeText(context, "Invalid JSON profile format", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonGreen),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Import", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) {
+                TextButton(
+                    onClick = { showImportDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel", color = TextSecondary)
                 }
             }
@@ -279,18 +288,18 @@ private fun AimTabPill(
 ) {
     Surface(
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) accent.copy(alpha = 0.18f) else DarkSurfaceElevated,
-        border = BorderStroke(1.dp, if (selected) accent.copy(alpha = 0.55f) else DarkSurfaceBorder)
+        color = if (selected) accent.copy(alpha = 0.20f) else SurfaceTitaniumElevated,
+        border = BorderStroke(1.dp, if (selected) accent.copy(alpha = 0.60f) else SurfaceTitaniumBorder)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) accent else TextSecondary,
+                color = if (selected) ZeroXAccentSoft else TextSecondary,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
             )
@@ -310,45 +319,50 @@ fun SensitivityCalculatorSection(
     var selectedDpi by remember { mutableStateOf(400) }
     var profileName by remember { mutableStateOf("Custom Pro Profile") }
     var showSavedProfiles by remember { mutableStateOf(false) }
+    var showRationale by remember { mutableStateOf(false) }
 
     val games = listOf("BGMI / PUBG Mobile", "Free Fire MAX", "Call of Duty: Mobile")
-    val styles = listOf("Low Sensitivity / Arm Swipes", "Balanced", "High Sensitivity / Thumb Swipes")
+    val styles = listOf(
+        "Low Sensitivity / Arm Swipes" to "Low (Arm)",
+        "Balanced" to "Balanced",
+        "High Sensitivity / Thumb Swipes" to "High (Thumb)"
+    )
     val dpiTiers = listOf(320, 400, 480, 560)
 
     val currentProfile = remember(selectedGame, selectedStyle, selectedDpi) {
         AimIntelligenceRepository.calculateSensitivity(selectedGame, selectedStyle, selectedDpi)
     }
 
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Advanced Sensitivity Calculator", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            TextButton(onClick = { showSavedProfiles = !showSavedProfiles }, modifier = Modifier.heightIn(min = 40.dp)) {
+            Text(text = "Sensitivity Calculator", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            TextButton(onClick = { showSavedProfiles = !showSavedProfiles }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(
                     text = if (showSavedProfiles) "Calculator" else "Saved (${savedProfiles.size})",
                     style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan
+                    color = ZeroXAccentSoft
                 )
             }
         }
 
         if (showSavedProfiles) {
-            SectionLabel(text = "Saved Sensitivity Profiles", accentColor = NeonCyan)
+            SectionLabel(text = "Saved Sensitivity Profiles", accentColor = ZeroXAccentBright)
             if (savedProfiles.isEmpty()) {
                 GameBoostEmptyState(
                     icon = Icons.Default.Tune,
                     title = "No saved sensitivity profiles",
                     description = "Save your calculated sensitivity baseline to access it quickly.",
-                    accentColor = NeonCyan
+                    accentColor = ZeroXAccentBright
                 )
             } else {
                 savedProfiles.forEach { profile ->
                     GameBoostSurfaceCard(
-                        containerColor = DarkSurfaceElevated,
-                        borderColor = DarkSurfaceBorder,
+                        containerColor = SurfaceTitaniumElevated,
+                        borderColor = SurfaceTitaniumBorder,
                         contentPadding = PaddingValues(12.dp)
                     ) {
                         Row(
@@ -358,19 +372,19 @@ fun SensitivityCalculatorSection(
                         ) {
                             Text(text = profile.profileName, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                IconButton(onClick = { onDuplicateProfile(profile) }, modifier = Modifier.size(44.dp)) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate", tint = NeonCyan, modifier = Modifier.size(18.dp))
+                                IconButton(onClick = { onDuplicateProfile(profile) }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate", tint = ZeroXAccentSoft, modifier = Modifier.size(18.dp))
                                 }
-                                IconButton(onClick = { onDeleteProfile(profile.id) }, modifier = Modifier.size(44.dp)) {
+                                IconButton(onClick = { onDeleteProfile(profile.id) }, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = NeonRed, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                         Text(text = "${profile.gameName} • ${profile.sensitivityStyle} • ${profile.dpiTier} DPI", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(text = "Gen: ${profile.general}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = NeonCyan)
+                            Text(text = "Gen: ${profile.general}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = ZeroXAccentSoft)
                             Text(text = "RedDot: ${profile.redDot}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = NeonGreen)
-                            Text(text = "2x: ${profile.scope2x}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = NeonPurpleBright)
+                            Text(text = "2x: ${profile.scope2x}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = MetallicSilver)
                             Text(text = "4x: ${profile.scope4x}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = NeonOrange)
                         }
                     }
@@ -378,14 +392,14 @@ fun SensitivityCalculatorSection(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = "Select Game Title", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Text(text = "Game", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     games.forEach { game ->
                         FilterChip(
                             selected = selectedGame == game,
                             onClick = { selectedGame = game },
                             label = { Text(game.take(10), fontSize = 10.sp) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NeonCyan.copy(alpha = 0.2f), selectedLabelColor = NeonCyan),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f), selectedLabelColor = ZeroXAccentSoft),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -393,35 +407,22 @@ fun SensitivityCalculatorSection(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = "Camera Movement Style", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                styles.forEach { style ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selectedStyle == style) NeonCyan.copy(alpha = 0.1f) else DarkSurfaceElevated,
-                        border = BorderStroke(1.dp, if (selectedStyle == style) NeonCyan else DarkSurfaceBorder),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedStyle = style }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            RadioButton(
-                                selected = selectedStyle == style,
-                                onClick = { selectedStyle = style },
-                                colors = RadioButtonDefaults.colors(selectedColor = NeonCyan)
-                            )
-                            Text(text = style, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-                        }
+                Text(text = "Aim Style", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    styles.forEach { (styleKey, styleLabel) ->
+                        FilterChip(
+                            selected = selectedStyle == styleKey,
+                            onClick = { selectedStyle = styleKey },
+                            label = { Text(styleLabel, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f), selectedLabelColor = ZeroXAccentSoft),
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = "Device Screen DPI Tier", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Text(text = "Screen DPI", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     dpiTiers.forEach { dpi ->
                         FilterChip(
@@ -435,9 +436,9 @@ fun SensitivityCalculatorSection(
                 }
             }
 
-            HorizontalDivider(color = DarkSurfaceBorder)
+            HorizontalDivider(color = SurfaceTitaniumBorder)
 
-            Text(text = "Recommended Scope Sensitivities", style = MaterialTheme.typography.titleSmall, color = NeonCyan)
+            Text(text = "Scopes", style = MaterialTheme.typography.titleSmall, color = ZeroXAccentSoft)
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SensBox("General", "${currentProfile.general}", Modifier.weight(1f))
@@ -456,26 +457,42 @@ fun SensitivityCalculatorSection(
                 label = { Text("Profile Name", color = TextMuted, fontSize = 11.sp) },
                 modifier = Modifier.fillMaxWidth(),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = NeonCyan, unfocusedBorderColor = DarkSurfaceBorder),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ZeroXAccentBright, unfocusedBorderColor = SurfaceTitaniumBorder),
                 singleLine = true
             )
 
             PrimaryGradientButton(
-                text = "Save Sensitivity Profile",
+                text = "Save Profile",
                 icon = Icons.Default.Save,
                 onClick = {
                     onSaveProfile(currentProfile.copy(profileName = profileName.ifBlank { "Custom Profile" }))
                 }
             )
 
-            HorizontalDivider(color = DarkSurfaceBorder)
-
-            Text(text = "Transparent Algorithmic Rationale & Notice", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-            Text(
-                text = "${currentProfile.mathematicalRationale}\n\nDisclaimer: ZeroX Boost touch recommendations are mathematical baselines. Always verify and test sensitivity in your in-game training room.",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { showRationale = !showRationale },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Calculation Notes", style = MaterialTheme.typography.labelMedium, color = ZeroXAccentSoft)
+                Icon(
+                    imageVector = if (showRationale) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = ZeroXAccentSoft,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            AnimatedVisibility(visible = showRationale) {
+                Text(
+                    text = "${currentProfile.mathematicalRationale}\n\nTest sensitivity in your in-game training room.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
         }
     }
 }
@@ -484,8 +501,8 @@ fun SensitivityCalculatorSection(
 fun SensBox(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = DarkSurfaceElevated,
-        border = BorderStroke(1.dp, DarkSurfaceBorder),
+        color = SurfaceTitaniumElevated,
+        border = BorderStroke(1.dp, SurfaceTitaniumBorder),
         modifier = modifier
     ) {
         Column(
@@ -494,9 +511,55 @@ fun SensBox(label: String, value: String, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-            Text(text = value, style = TelemetryMonoStyle.copy(fontSize = 16.sp), color = NeonCyan)
+            Text(text = value, style = TelemetryMonoStyle.copy(fontSize = 16.sp), color = ZeroXAccentSoft)
         }
     }
+}
+
+internal fun evaluateRotationCalibrationSwipe(
+    distancePx: Float,
+    netDxPx: Float,
+    durationMs: Long,
+    density: Float,
+    timestamp: Long = System.currentTimeMillis()
+): RotationCalibrationAttempt? {
+    val safeDensity = density.coerceAtLeast(1f)
+    val safeDurationMs = durationMs.coerceAtLeast(1L)
+    val distanceDp = distancePx / safeDensity
+    // Require at least 10dp physical swipe so high-DPI and low-DPI screens reject jitter identically
+    if (distanceDp < 10f) return null
+
+    val speedPxPerSec = (distancePx / safeDurationMs) * 1000f
+    val speedDpPerSec = (distanceDp / safeDurationMs) * 1000f
+    val consistency = ((kotlin.math.abs(netDxPx) / distancePx.coerceAtLeast(1f)) * 100f)
+        .coerceIn(10f, 100f)
+
+    // Calibrated in density-independent dp/s (equivalent to 400 / 900 / 1500 px/s on 2.5x xxhdpi screens)
+    val style = when {
+        speedDpPerSec < 160f -> "Slow Precision Sweep"
+        speedDpPerSec < 360f -> "Balanced Rotation"
+        speedDpPerSec < 600f -> "Fast Swipe"
+        else -> "Very Fast Flick"
+    }
+
+    val genSens = when {
+        speedDpPerSec < 160f -> 95
+        speedDpPerSec < 360f -> 75
+        speedDpPerSec < 600f -> 55
+        else -> 40
+    }
+
+    return RotationCalibrationAttempt(
+        id = "cal_$timestamp",
+        timestamp = timestamp,
+        swipeDistancePx = distancePx,
+        durationMs = safeDurationMs,
+        avgSpeedPxPerSec = speedPxPerSec,
+        consistencyScore = consistency,
+        recommendedStyle = style,
+        recommendedGeneralSensitivity = genSens,
+        advice = "Measured ${distanceDp.toInt()} dp (${distancePx.toInt()} px) swipe (${speedDpPerSec.toInt()} dp/s • ${speedPxPerSec.toInt()} px/s over ${safeDurationMs}ms). Path straightness: ${consistency.toInt()}%. Recommended general sensitivity: $genSens."
+    )
 }
 
 @Composable
@@ -504,19 +567,20 @@ fun RotationCalibrationSection(
     calibrationHistory: List<RotationCalibrationAttempt>,
     onSaveCalibration: (RotationCalibrationAttempt) -> Unit
 ) {
+    val density = LocalDensity.current.density
     var isRecording by remember { mutableStateOf(false) }
     var startTime by remember { mutableStateOf(0L) }
     var lastAttempt by remember { mutableStateOf<RotationCalibrationAttempt?>(null) }
     var showHistory by remember { mutableStateOf(false) }
 
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Touch Rotation Calibration Pad", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            TextButton(onClick = { showHistory = !showHistory }, modifier = Modifier.heightIn(min = 40.dp)) {
+            Text(text = "Rotation Calibration", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            TextButton(onClick = { showHistory = !showHistory }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(
                     text = if (showHistory) "Calibrate" else "History (${calibrationHistory.size})",
                     style = MaterialTheme.typography.labelMedium,
@@ -526,27 +590,27 @@ fun RotationCalibrationSection(
         }
 
         if (showHistory) {
-            SectionLabel(text = "Calibration Attempts Log", accentColor = NeonGreen)
+            SectionLabel(text = "History", accentColor = NeonGreen)
             if (calibrationHistory.isEmpty()) {
                 GameBoostEmptyState(
                     icon = Icons.Default.Swipe,
-                    title = "No calibration attempts recorded",
-                    description = "Swipe across the calibration pad to measure horizontal flick speed and path straightness.",
+                    title = "No attempts yet",
+                    description = "Swipe on the calibration pad to log flick speed.",
                     accentColor = NeonGreen
                 )
             } else {
                 calibrationHistory.forEach { att ->
                     GameBoostSurfaceCard(
-                        containerColor = DarkSurfaceElevated,
-                        borderColor = DarkSurfaceBorder,
+                        containerColor = SurfaceTitaniumElevated,
+                        borderColor = SurfaceTitaniumBorder,
                         contentPadding = PaddingValues(12.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(text = att.recommendedStyle, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                            Text(text = "${att.avgSpeedPxPerSec.toInt()} px/s", style = TelemetryMonoStyle.copy(fontSize = 12.5.sp), color = NeonCyan)
+                            Text(text = "${att.avgSpeedPxPerSec.toInt()} px/s", style = TelemetryMonoStyle.copy(fontSize = 12.5.sp), color = ZeroXAccentSoft)
                         }
                         Text(
-                            text = "Duration: ${att.durationMs}ms • Consistency: ${att.consistencyScore}% • Rec Gen: ${att.recommendedGeneralSensitivity}",
+                            text = "${att.durationMs}ms · Consistency ${att.consistencyScore.toInt()}% · Gen ${att.recommendedGeneralSensitivity}",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -555,7 +619,7 @@ fun RotationCalibrationSection(
             }
         } else {
             Text(
-                text = "Swipe horizontally across the pad below at your natural aiming speed to measure velocity, swipe duration, and straightness.",
+                text = "Swipe horizontally at your natural aim speed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -568,7 +632,7 @@ fun RotationCalibrationSection(
                     .fillMaxWidth()
                     .height(185.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .pointerInput(Unit) {
+                    .pointerInput(density) {
                         detectDragGestures(
                             onDragStart = {
                                 startTime = System.currentTimeMillis()
@@ -579,37 +643,13 @@ fun RotationCalibrationSection(
                             onDragEnd = {
                                 if (isRecording) {
                                     val duration = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
-                                    val distance = trackedDistancePx
-                                    if (distance >= 20f) {
-                                        val speed = (distance / duration) * 1000f
-                                        val consistency = ((kotlin.math.abs(trackedNetDx) / distance) * 100f)
-                                            .coerceIn(10f, 100f)
-
-                                        val style = when {
-                                            speed < 400f -> "Slow Precision Sweep"
-                                            speed < 900f -> "Balanced Rotation"
-                                            speed < 1500f -> "Fast Swipe"
-                                            else -> "Very Fast Flick"
-                                        }
-
-                                        val genSens = when {
-                                            speed < 400f -> 95
-                                            speed < 900f -> 75
-                                            speed < 1500f -> 55
-                                            else -> 40
-                                        }
-
-                                        val attempt = RotationCalibrationAttempt(
-                                            id = "cal_${System.currentTimeMillis()}",
-                                            timestamp = System.currentTimeMillis(),
-                                            swipeDistancePx = distance,
-                                            durationMs = duration,
-                                            avgSpeedPxPerSec = speed,
-                                            consistencyScore = consistency,
-                                            recommendedStyle = style,
-                                            recommendedGeneralSensitivity = genSens,
-                                            advice = "Measured ${distance.toInt()} px swipe (${speed.toInt()} px/s over ${duration}ms). Path straightness: ${consistency.toInt()}%. Recommended general sensitivity: $genSens."
-                                        )
+                                    val attempt = evaluateRotationCalibrationSwipe(
+                                        distancePx = trackedDistancePx,
+                                        netDxPx = trackedNetDx,
+                                        durationMs = duration,
+                                        density = density
+                                    )
+                                    if (attempt != null) {
                                         lastAttempt = attempt
                                         onSaveCalibration(attempt)
                                     }
@@ -625,8 +665,8 @@ fun RotationCalibrationSection(
                         )
                     },
                 shape = RoundedCornerShape(14.dp),
-                color = DarkSurfaceElevated,
-                border = BorderStroke(1.5.dp, if (isRecording) NeonGreen else DarkSurfaceBorderBright)
+                color = SurfaceTitaniumElevated,
+                border = BorderStroke(1.5.dp, if (isRecording) NeonGreen else SurfaceTitaniumBorderBright)
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -636,30 +676,25 @@ fun RotationCalibrationSection(
                     Icon(
                         imageVector = if (isRecording) Icons.Default.Gesture else Icons.Default.Swipe,
                         contentDescription = null,
-                        tint = if (isRecording) NeonGreen else NeonCyan,
+                        tint = if (isRecording) NeonGreen else ZeroXAccentBright,
                         modifier = Modifier.size(36.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (isRecording) "Recording Swipe Velocity..." else "SWIPE HORIZONTALLY HERE",
+                        text = if (isRecording) "Recording..." else "Swipe Horizontally",
                         style = MaterialTheme.typography.titleSmall,
                         color = if (isRecording) NeonGreen else TextPrimary
-                    )
-                    Text(
-                        text = "Test your thumb or arm flick speed",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
                     )
                 }
             }
 
             lastAttempt?.let { res ->
-                HorizontalDivider(color = DarkSurfaceBorder)
-                Text(text = "Latest Calibration Result", style = MaterialTheme.typography.titleSmall, color = NeonGreen)
+                HorizontalDivider(color = SurfaceTitaniumBorder)
+                Text(text = "Result", style = MaterialTheme.typography.titleSmall, color = NeonGreen)
                 SpecRow("Style", res.recommendedStyle)
-                SpecRow("Velocity & Duration", "${res.avgSpeedPxPerSec.toInt()} px/s (${res.durationMs}ms)")
-                SpecRow("Consistency Score", "${res.consistencyScore}%")
-                Text(text = res.advice, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                SpecRow("Velocity", "${res.avgSpeedPxPerSec.toInt()} px/s (${res.durationMs}ms)")
+                SpecRow("Consistency", "${res.consistencyScore.toInt()}%")
+                SpecRow("Suggested Gen", "${res.recommendedGeneralSensitivity}")
             }
         }
     }
@@ -700,7 +735,7 @@ fun AimTrainerMiniGameSection(
         isAimTrainingActive = isPlaying,
         thermalSeverity = thermalSeverity
     )
-    val shouldShowAimBanner = !isPlaying && !isPremium && remember(adState, aimVisibility) {
+    val shouldShowAimBanner = !isPlaying && remember(adState, aimVisibility) {
         adManager.canDisplayAds(aimVisibility)
     }
 
@@ -839,7 +874,7 @@ fun AimTrainerMiniGameSection(
             )
         }
 
-        GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+        GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -848,27 +883,27 @@ fun AimTrainerMiniGameSection(
                 Text(text = "Precision Aim Trainer", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 StatusPillBadge(
                     text = if (isPlaying) "TIME: ${timeLeft}s" else "READY",
-                    color = NeonRed,
+                    color = if (isPlaying) AmberWarning else ZeroXAccentBright,
                     showDot = isPlaying
                 )
             }
 
             if (!isPlaying && !sessionFinished) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(text = "Difficulty Level", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text(text = "Difficulty", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Easy", "Medium", "Hard", "Expert").forEach { diff ->
                             FilterChip(
                                 selected = difficulty == diff,
                                 onClick = { difficulty = diff },
                                 label = { Text(diff, fontSize = 10.5.sp) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NeonCyan.copy(alpha = 0.2f), selectedLabelColor = NeonCyan),
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f), selectedLabelColor = ZeroXAccentSoft),
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
 
-                    Text(text = "Target Size & Movement", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text(text = "Target", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Small", "Medium", "Large").forEach { sz ->
                             FilterChip(
@@ -886,20 +921,20 @@ fun AimTrainerMiniGameSection(
                                 selected = targetMovement == mv,
                                 onClick = { targetMovement = mv },
                                 label = { Text(mv, fontSize = 10.sp) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NeonPurple.copy(alpha = 0.2f), selectedLabelColor = NeonPurpleBright),
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MetallicSilver.copy(alpha = 0.2f), selectedLabelColor = MetallicSilver),
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
 
-                    Text(text = "Practice Duration", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text(text = "Duration", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(15, 30, 60).forEach { sec ->
                             FilterChip(
                                 selected = durationSec == sec,
                                 onClick = { durationSec = sec; timeLeft = sec },
                                 label = { Text("${sec}s", style = TelemetryMonoStyle.copy(fontSize = 11.sp)) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NeonCyan.copy(alpha = 0.2f), selectedLabelColor = NeonCyan),
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ZeroXAccent.copy(alpha = 0.2f), selectedLabelColor = ZeroXAccentSoft),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -920,10 +955,11 @@ fun AimTrainerMiniGameSection(
                             currentTarget = spawnTarget(1)
                         },
                         shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, ZeroXAccentBright.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonRed)
+                        colors = ButtonDefaults.buttonColors(containerColor = ZeroXAccent)
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(6.dp))
@@ -935,15 +971,15 @@ fun AimTrainerMiniGameSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = "Score: $score", style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = NeonCyan)
+                    Text(text = "Score: $score", style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = ZeroXAccentSoft)
                     Text(text = "Streak: $currentStreak (Best $bestStreak)", style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = NeonGreen)
                     Text(text = "Misses: $missCount", style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = NeonOrange)
                 }
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = DarkSurfaceElevated,
-                    border = BorderStroke(1.5.dp, NeonRed.copy(alpha = 0.45f)),
+                    color = GlassSteel,
+                    border = BorderStroke(1.5.dp, ZeroXAccentBright.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(300.dp)
@@ -993,7 +1029,7 @@ fun AimTrainerMiniGameSection(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(44.dp))
+                    Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(44.dp))
                     Text(text = "Training Session Summary", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
 
                     SpecRow("Final Score", "$score")
@@ -1015,7 +1051,7 @@ fun AimTrainerMiniGameSection(
 
 @Composable
 fun AccuracyAnalyticsSection(history: List<AimTrainingSessionStats>) {
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
         Text(text = "Aim Training History & Analytics", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
 
         if (history.isEmpty()) {
@@ -1023,13 +1059,13 @@ fun AccuracyAnalyticsSection(history: List<AimTrainingSessionStats>) {
                 icon = Icons.Default.GpsFixed,
                 title = "No training sessions recorded yet",
                 description = "Play a round in the Aim Lab tab to log accuracy, streak, and reaction time metrics.",
-                accentColor = NeonRed
+                accentColor = ZeroXAccentBright
             )
         } else {
             history.forEach { session ->
                 GameBoostSurfaceCard(
-                    containerColor = DarkSurfaceElevated,
-                    borderColor = DarkSurfaceBorder,
+                    containerColor = SurfaceTitaniumElevated,
+                    borderColor = SurfaceTitaniumBorder,
                     contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
@@ -1041,7 +1077,7 @@ fun AccuracyAnalyticsSection(history: List<AimTrainingSessionStats>) {
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
-                        Text(text = "Score: ${session.score}", style = TelemetryMonoStyle.copy(fontSize = 12.5.sp), color = NeonCyan)
+                        Text(text = "Score: ${session.score}", style = TelemetryMonoStyle.copy(fontSize = 12.5.sp), color = ZeroXAccentSoft)
                     }
 
                     Row(
@@ -1052,7 +1088,7 @@ fun AccuracyAnalyticsSection(history: List<AimTrainingSessionStats>) {
                         Text(
                             text = if (session.targetsHit > 0 && session.avgReactionTimeMs > 0) "Reaction: ${session.avgReactionTimeMs}ms" else "Reaction: N/A",
                             style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                            color = NeonPurpleBright
+                            color = MetallicSilver
                         )
                         Text(text = "Streak: ${session.bestStreak}", style = TelemetryMonoStyle.copy(fontSize = 11.sp), color = NeonGreen)
                     }
@@ -1065,24 +1101,41 @@ fun AccuracyAnalyticsSection(history: List<AimTrainingSessionStats>) {
 @Composable
 fun HudAdvisorSection() {
     val adviceList = remember { AimIntelligenceRepository.getHudAdviceList() }
+    var expandedIdx by remember { mutableStateOf<Int?>(null) }
 
-    GameBoostSurfaceCard(containerColor = DarkSurface, borderColor = DarkSurfaceBorder) {
-        Text(text = "HUD & Control Layout Advisor", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+    GameBoostSurfaceCard(containerColor = SurfaceTitanium, borderColor = SurfaceTitaniumBorder) {
+        Text(text = "HUD Guide", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
         Text(
-            text = "Optimized ergonomic rules for multi-finger claw layouts and thumb placement.",
+            text = "Tap a card for layout rationale.",
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary
         )
 
-        adviceList.forEach { advice ->
+        adviceList.forEachIndexed { idx, advice ->
+            val expanded = expandedIdx == idx
             GameBoostSurfaceCard(
-                containerColor = DarkSurfaceElevated,
-                borderColor = DarkSurfaceBorder,
-                contentPadding = PaddingValues(12.dp)
+                containerColor = SurfaceTitaniumElevated,
+                borderColor = if (expanded) ZeroXAccentBright.copy(alpha = 0.45f) else SurfaceTitaniumBorder,
+                contentPadding = PaddingValues(12.dp),
+                modifier = Modifier.clickable { expandedIdx = if (expanded) null else idx }
             ) {
-                Text(text = advice.title, style = MaterialTheme.typography.titleSmall, color = NeonCyan)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = advice.title, style = MaterialTheme.typography.titleSmall, color = ZeroXAccentSoft, modifier = Modifier.weight(1f))
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = TextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 Text(text = advice.recommendation, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-                Text(text = advice.technicalRationale, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                AnimatedVisibility(visible = expanded) {
+                    Text(text = advice.technicalRationale, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
             }
         }
     }

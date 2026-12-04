@@ -109,17 +109,16 @@ class UiStep1VisualFoundationTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("dashboard_brand_logo").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dashboard_start_gaming_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_summary_library").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_summary_tools").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_protection_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_lazy_column")
+            .performScrollToNode(hasTestTag("dashboard_start_gaming_button"))
+        composeTestRule.onNodeWithTag("dashboard_start_gaming_button").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("dashboard_lazy_column")
-            .performScrollToNode(hasTestTag("dashboard_installed_games_row"))
-        composeTestRule.onNodeWithTag("dashboard_see_all_games_button").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Arena Tactical").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("dashboard_quick_launch_button").performClick()
+            .performScrollToNode(hasTestTag("dashboard_game_card_g1"))
+        composeTestRule.onNodeWithTag("dashboard_game_card_g1").performClick()
         assertEquals("Arena Tactical", launchedGameName)
 
         composeTestRule.onNodeWithTag("dashboard_see_all_games_button").performClick()
@@ -270,6 +269,8 @@ class UiStep1VisualFoundationTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("ZeroX BOOST").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dashboard_lazy_column")
+            .performScrollToNode(hasTestTag("dashboard_start_gaming_button"))
         composeTestRule.onNodeWithTag("dashboard_start_gaming_button").assertIsDisplayed()
     }
 }

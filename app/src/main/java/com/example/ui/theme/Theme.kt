@@ -15,36 +15,36 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = ZeroXAccent,
+    primary = ZeroXAccentBright,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF2A1219),
+    primaryContainer = Color(0xFF2A0C16),
     onPrimaryContainer = ZeroXAccentSoft,
-    secondary = NeonCyan,
-    onSecondary = Color.Black,
-    secondaryContainer = DarkSurfaceElevated,
-    onSecondaryContainer = NeonCyanVariant,
-    tertiary = ZeroXAccentBright,
-    onTertiary = Color.White,
-    tertiaryContainer = DarkSurfaceVariant,
-    onTertiaryContainer = ZeroXAccentSoft,
-    background = DarkBackground,
+    secondary = MetallicSilver,
+    onSecondary = Color(0xFF0A0C12),
+    secondaryContainer = SurfaceTitaniumElevated,
+    onSecondaryContainer = MetallicSilver,
+    tertiary = NeonGreen,
+    onTertiary = Color(0xFF031A12),
+    tertiaryContainer = SurfaceTitaniumVariant,
+    onTertiaryContainer = SuccessGreenBright,
+    background = CanvasMidnight,
     onBackground = TextPrimary,
-    surface = DarkSurface,
+    surface = SurfaceTitanium,
     onSurface = TextPrimary,
-    surfaceVariant = DarkSurfaceVariant,
+    surfaceVariant = SurfaceTitaniumVariant,
     onSurfaceVariant = TextSecondary,
-    outline = DarkSurfaceBorder,
-    outlineVariant = DarkSurfaceBorderBright,
+    outline = SurfaceTitaniumBorder,
+    outlineVariant = SurfaceTitaniumBorderBright,
     error = NeonRed,
     onError = Color.White
 )
 
 val GameBoostShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

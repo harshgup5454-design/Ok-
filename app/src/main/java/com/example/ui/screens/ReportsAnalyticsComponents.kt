@@ -2,14 +2,15 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,17 +52,17 @@ fun SessionAnalyticsOverviewCard(
                 Icon(
                     imageVector = Icons.Default.Insights,
                     contentDescription = null,
-                    tint = NeonCyan,
-                    modifier = Modifier.size(20.dp)
+                    tint = ZeroXAccentBright,
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Session Analytics Overview",
+                    text = "Analytics",
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-            StatusPillBadge(text = "TELEMETRY", color = NeonCyan, showDot = false)
+            StatusPillBadge(text = "SUMMARY", color = ZeroXAccentSoft, showDot = false)
         }
 
         Row(
@@ -73,20 +74,20 @@ fun SessionAnalyticsOverviewCard(
                 label = "Last 24h",
                 value = "${summary.dailySessionCount} runs",
                 subvalue = formatDurationShort(summary.dailyTotalDurationSec),
-                accentColor = NeonCyan
+                accentColor = TextPrimary
             )
             AnalyticsMetricBox(
                 modifier = Modifier.weight(1f),
                 label = "Last 7 Days",
                 value = "${summary.weeklySessionCount} runs",
                 subvalue = formatDurationShort(summary.weeklyTotalDurationSec),
-                accentColor = NeonPurpleBright
+                accentColor = MetallicSilver
             )
             AnalyticsMetricBox(
                 modifier = Modifier.weight(1f),
                 label = "Avg Length",
                 value = formatDurationShort(summary.averageDurationSec),
-                subvalue = "Per session",
+                subvalue = "Per run",
                 accentColor = NeonGreen
             )
         }
@@ -128,35 +129,43 @@ private fun AnalyticsMetricBox(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = DarkSurfaceElevated,
-        border = BorderStroke(1.dp, DarkSurfaceBorder)
+        color = GlassSteel,
+        border = BorderStroke(1.dp, SurfaceTitaniumBorderBright.copy(alpha = 0.72f))
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(accentColor.copy(alpha = 0.8f))
             )
-            Text(
-                text = value,
-                style = TelemetryMonoStyle.copy(fontSize = 14.sp),
-                color = accentColor,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subvalue,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.5.sp),
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    style = TelemetryMonoStyle.copy(fontSize = 15.sp),
+                    color = accentColor,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subvalue,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -184,22 +193,22 @@ fun SessionComparisonAndChartCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.ShowChart,
+                imageVector = Icons.AutoMirrored.Filled.ShowChart,
                 contentDescription = null,
-                tint = NeonPurpleBright,
-                modifier = Modifier.size(20.dp)
+                tint = ZeroXAccentBright,
+                modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "Temperature Curve & Session Compare",
+                text = "Temp Curve & Compare",
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
 
         // Session A selector
         Text(
-            text = "Primary Session (Chart)",
+            text = "Primary Session",
             style = MaterialTheme.typography.labelSmall,
             color = TextSecondary,
             fontWeight = FontWeight.Medium
@@ -222,8 +231,8 @@ fun SessionComparisonAndChartCard(
                         )
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = GamingBlue.copy(alpha = 0.25f),
-                        selectedLabelColor = NeonCyan
+                        selectedContainerColor = ZeroXAccent.copy(alpha = 0.22f),
+                        selectedLabelColor = ZeroXAccentSoft
                     )
                 )
             }
@@ -234,8 +243,8 @@ fun SessionComparisonAndChartCard(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            color = DarkSurfaceElevated,
-            border = BorderStroke(1.dp, DarkSurfaceBorder)
+            color = SurfaceTitaniumElevated,
+            border = BorderStroke(1.dp, SurfaceTitaniumBorder)
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
@@ -269,8 +278,8 @@ fun SessionComparisonAndChartCard(
                 if (validTempSnapshots.size >= 2) {
                     val minT = (validTempSnapshots.minOf { it.batteryTempC } - 1f).coerceAtLeast(20f)
                     val maxT = (validTempSnapshots.maxOf { it.batteryTempC } + 1f).coerceAtLeast(minT + 4f)
-                    val gridColor = DarkSurfaceBorder
-                    val lineColor = NeonCyan
+                    val gridColor = SurfaceTitaniumBorder
+                    val lineColor = ZeroXAccentBright
                     val warnColor = NeonRed
 
                     Canvas(
@@ -356,7 +365,7 @@ fun SessionComparisonAndChartCard(
                     }
                 } else {
                     Text(
-                        text = "No time-series snapshots recorded for this baseline entry. Start a Live Benchmark Session to record per-interval sensor curves.",
+                        text = "Start a live benchmark to record a temp curve.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -366,23 +375,23 @@ fun SessionComparisonAndChartCard(
 
         // 2-Session Comparison Section
         if (sessions.size >= 2) {
-            HorizontalDivider(color = DarkSurfaceBorder)
+            HorizontalDivider(color = SurfaceTitaniumBorder)
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.CompareArrows,
+                    imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = null,
-                    tint = NeonCyan,
+                    tint = MetallicSilver,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Compare With Second Session",
+                    text = "Compare",
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
@@ -404,8 +413,8 @@ fun SessionComparisonAndChartCard(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = NeonPurple.copy(alpha = 0.25f),
-                            selectedLabelColor = NeonCyan
+                            selectedContainerColor = MetallicSilver.copy(alpha = 0.20f),
+                            selectedLabelColor = TextPrimary
                         )
                     )
                 }
@@ -413,8 +422,8 @@ fun SessionComparisonAndChartCard(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = DarkSurfaceElevated,
-                border = BorderStroke(1.dp, DarkSurfaceBorder)
+                color = SurfaceTitaniumElevated,
+                border = BorderStroke(1.dp, SurfaceTitaniumBorder)
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -424,7 +433,7 @@ fun SessionComparisonAndChartCard(
                         leftTitle = safePrimary.sessionLabel.take(16),
                         rightTitle = safeCompare.sessionLabel.take(16)
                     )
-                    HorizontalDivider(color = DarkSurfaceBorder)
+                    HorizontalDivider(color = SurfaceTitaniumBorder)
                     ComparisonMetricRow(
                         metric = "Duration",
                         leftVal = formatDurationShort(safePrimary.durationSeconds),
@@ -470,8 +479,8 @@ fun SessionComparisonAndChartCard(
 private fun ComparisonHeaderRow(leftTitle: String, rightTitle: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text("Metric", style = MaterialTheme.typography.labelSmall, color = TextMuted, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Text(leftTitle, style = MaterialTheme.typography.labelSmall, color = NeonCyan, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(rightTitle, style = MaterialTheme.typography.labelSmall, color = NeonPurpleBright, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(leftTitle, style = MaterialTheme.typography.labelSmall, color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(rightTitle, style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

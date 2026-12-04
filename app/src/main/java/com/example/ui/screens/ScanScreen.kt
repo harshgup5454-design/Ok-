@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ads.*
 import com.example.data.*
 import com.example.ui.components.*
@@ -71,6 +73,9 @@ fun ScanScreen(
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(0) }
+    var showDisplayNote by remember { mutableStateOf(false) }
+    var showBatteryNote by remember { mutableStateOf(false) }
+    var showSystemNotes by remember { mutableStateOf(false) }
 
     if (onBackClick != null) {
         BackHandler { onBackClick() }
@@ -88,7 +93,7 @@ fun ScanScreen(
         isScanning = isScanning,
         thermalSeverity = thermalSeverity
     )
-    val shouldShowScanBanner = !isPremium && remember(adState, scanVisibility) {
+    val shouldShowScanBanner = remember(adState, scanVisibility) {
         adManager.canDisplayAds(scanVisibility)
     }
 
@@ -112,24 +117,23 @@ fun ScanScreen(
 
             item {
                 GameBoostScreenHeader(
-                    title = "DIAGNOSTICS LAB",
-                    subtitle = "Hardware telemetry, storage analyzer, touchscreen & system reports",
+                    title = "Diagnostics",
                     icon = Icons.Default.Security,
-                    iconTint = NeonCyan,
+                    iconTint = ZeroXAccentBright,
                     onBackClick = onBackClick,
                     backButtonTestTag = "scan_back_button",
                     trailingContent = {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = DarkSurfaceElevated,
-                            border = BorderStroke(1.dp, DarkSurfaceBorder),
+                            color = SurfaceTitaniumElevated,
+                            border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable(onClick = onRefreshDiagnostics)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = NeonCyan, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = TextPrimary, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -140,17 +144,17 @@ fun ScanScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = DarkSurface,
-                    border = BorderStroke(1.dp, DarkSurfaceBorder)
+                    color = SurfaceTitanium,
+                    border = BorderStroke(1.dp, SurfaceTitaniumBorder)
                 ) {
                     ScrollableTabRow(
                         selectedTabIndex = selectedTab,
                         containerColor = Color.Transparent,
-                        contentColor = NeonCyan,
+                        contentColor = ZeroXAccentBright,
                         edgePadding = 6.dp,
                         divider = {}
                     ) {
-                        listOf("Scanner", "Storage", "Touchscreen", "Display & Battery", "System & Report").forEachIndexed { idx, title ->
+                        listOf("Scanner", "Storage", "Touch", "Display", "System").forEachIndexed { idx, title ->
                             Tab(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
@@ -158,8 +162,8 @@ fun ScanScreen(
                                     Text(
                                         text = title,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (selectedTab == idx) NeonCyan else TextSecondary,
-                                        fontWeight = if (selectedTab == idx) FontWeight.Bold else FontWeight.Medium
+                                        color = if (selectedTab == idx) ZeroXAccentSoft else TextSecondary,
+                                        fontWeight = if (selectedTab == idx) FontWeight.SemiBold else FontWeight.Medium
                                     )
                                 }
                             )
@@ -173,8 +177,9 @@ fun ScanScreen(
                     // TAB 0: HARDWARE SCANNER
                     item {
                         GameBoostHeroCard(
-                            accentStart = GamingBlue,
-                            accentEnd = NeonCyan,
+                            accentStart = ZeroXAccentBright,
+                            accentEnd = MetallicSilver,
+                            backgroundResId = R.drawable.img_network_cyber_banner,
                             contentPadding = PaddingValues(20.dp)
                         ) {
                             Column(
@@ -182,41 +187,48 @@ fun ScanScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(72.dp),
-                                    shape = CircleShape,
-                                    color = NeonCyan.copy(alpha = 0.12f),
-                                    border = BorderStroke(1.5.dp, NeonCyan.copy(alpha = 0.4f))
+                                TelemetryArcGauge(
+                                    progress = if (isScanning) 0.65f else if (results.isNotEmpty()) 1f else 0.35f,
+                                    accentColor = if (results.isNotEmpty()) ZeroXAccentBright else MetallicSilver,
+                                    strokeWidth = 4.5.dp,
+                                    modifier = Modifier.size(84.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (isScanning) {
-                                            CircularProgressIndicator(color = NeonCyan, modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Default.VerifiedUser,
-                                                contentDescription = null,
-                                                tint = NeonCyan,
-                                                modifier = Modifier.size(34.dp)
-                                            )
+                                    Surface(
+                                        modifier = Modifier.size(62.dp),
+                                        shape = CircleShape,
+                                        color = GlassSteel,
+                                        border = BorderStroke(1.dp, SurfaceTitaniumBorderBright)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (isScanning) {
+                                                CircularProgressIndicator(color = ZeroXAccentBright, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.VerifiedUser,
+                                                    contentDescription = null,
+                                                    tint = if (results.isNotEmpty()) ZeroXAccentBright else ZeroXAccentSoft,
+                                                    modifier = Modifier.size(30.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
 
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = if (isScanning) "Inspecting System Telemetry..." else if (results.isNotEmpty()) "Diagnostics Complete" else "Ready to Analyze Hardware",
+                                        text = if (isScanning) "Scanning Telemetry..." else if (results.isNotEmpty()) "Scan Complete" else "Hardware Scan",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = TextPrimary
                                     )
                                     Text(
-                                        text = "Tests PowerManager thermal headroom, RAM pressure, and TCP socket jitter.",
+                                        text = "Thermal, RAM & network check",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary
                                     )
                                 }
 
                                 PrimaryGradientButton(
-                                    text = if (isScanning) "Analyzing Hardware..." else "Start Performance Scan",
+                                    text = if (isScanning) "Scanning..." else "Start Scan",
                                     icon = Icons.Default.Refresh,
                                     enabled = !isScanning,
                                     onClick = onStartScan,
@@ -230,7 +242,7 @@ fun ScanScreen(
                         item {
                             val badgeColor = Color(bottleneckAnalysis.primaryBottleneck.badgeColorHex)
                             GameBoostSurfaceCard(
-                                containerColor = DarkSurface,
+                                containerColor = SurfaceTitanium,
                                 borderColor = badgeColor.copy(alpha = 0.45f)
                             ) {
                                 Row(
@@ -252,7 +264,7 @@ fun ScanScreen(
                                     color = TextSecondary
                                 )
 
-                                HorizontalDivider(color = DarkSurfaceBorder)
+                                HorizontalDivider(color = SurfaceTitaniumBorder)
 
                                 Text(
                                     text = "Conditional Strategy",
@@ -271,8 +283,8 @@ fun ScanScreen(
                     // Pre-Game Preparation Checklist Card
                     item {
                         GameBoostSurfaceCard(
-                            containerColor = DarkSurface,
-                            borderColor = DarkSurfaceBorder
+                            containerColor = SurfaceTitanium,
+                            borderColor = SurfaceTitaniumBorder
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -284,7 +296,7 @@ fun ScanScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(Icons.Default.Checklist, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(20.dp))
-                                    Text(text = "Pre-Game Preparation Checklist", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    Text(text = "Pre-Game Check", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                 }
 
                                 StatusPillBadge(
@@ -294,17 +306,11 @@ fun ScanScreen(
                                 )
                             }
 
-                            Text(
-                                text = "Real device preparations that reduce thermal throttling and background frame drops:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted
-                            )
-
                             checklist.forEach { item ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = DarkSurfaceElevated,
-                                    border = BorderStroke(1.dp, if (item.isCompleted) NeonGreen.copy(alpha = 0.35f) else DarkSurfaceBorder),
+                                    color = SurfaceTitaniumElevated,
+                                    border = BorderStroke(1.dp, if (item.isCompleted) NeonGreen.copy(alpha = 0.35f) else SurfaceTitaniumBorder),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
@@ -318,21 +324,27 @@ fun ScanScreen(
                                         Checkbox(
                                             checked = item.isCompleted,
                                             onCheckedChange = { onToggleChecklistItem(item.id) },
-                                            colors = CheckboxDefaults.colors(checkedColor = NeonCyan, checkmarkColor = Color.Black)
+                                            colors = CheckboxDefaults.colors(checkedColor = ZeroXAccentBright, checkmarkColor = Color.White)
                                         )
                                         Column(
                                             modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             Text(text = item.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                                            Text(text = item.whyItMayHelp, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                            Text(
+                                                text = item.whyItMayHelp,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
                                     }
                                 }
                             }
 
-                            HorizontalDivider(color = DarkSurfaceBorder)
-                            Text(text = "Android System Shortcuts", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                            HorizontalDivider(color = SurfaceTitaniumBorder)
+                            Text(text = "Shortcuts", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -352,13 +364,13 @@ fun ScanScreen(
                                             }
                                         },
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, DarkSurfaceBorderBright),
+                                        border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 44.dp),
+                                            .heightIn(min = 48.dp),
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                                     ) {
-                                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = NeonCyan, maxLines = 1)
+                                        Text(text = label, style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft, maxLines = 1)
                                     }
                                 }
                             }
@@ -367,7 +379,7 @@ fun ScanScreen(
 
                     if (results.isNotEmpty()) {
                         item {
-                            SectionLabel(text = "Hardware Telemetry Findings", accentColor = NeonCyan)
+                            SectionLabel(text = "Findings", accentColor = ZeroXAccentBright)
                         }
                         items(results) { item ->
                             DiagnosticResultCard(item = item)
@@ -382,8 +394,8 @@ fun ScanScreen(
                         if (storage != null) {
                             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = DarkSurfaceBorder
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = SurfaceTitaniumBorder
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -391,12 +403,12 @@ fun ScanScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Storage, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                                            Text("Internal Storage Overview", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                            Icon(Icons.Default.Storage, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(20.dp))
+                                            Text("Storage", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                         }
                                         StatusPillBadge(
                                             text = "${storage.usagePercent}% Used",
-                                            color = if (storage.usagePercent > 88) NeonOrange else NeonCyan,
+                                            color = if (storage.usagePercent > 88) NeonOrange else ZeroXAccentBright,
                                             showDot = false
                                         )
                                     }
@@ -407,8 +419,8 @@ fun ScanScreen(
                                             .fillMaxWidth()
                                             .height(10.dp)
                                             .clip(RoundedCornerShape(5.dp)),
-                                        color = if (storage.usagePercent > 88) NeonOrange else NeonCyan,
-                                        trackColor = DarkSurfaceBorder
+                                        color = if (storage.usagePercent > 88) NeonOrange else ZeroXAccentBright,
+                                        trackColor = SurfaceTitaniumBorder
                                     )
 
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -419,20 +431,20 @@ fun ScanScreen(
                                 }
 
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = DarkSurfaceBorder
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = SurfaceTitaniumBorder
                                 ) {
-                                    Text("ZeroX Boost Accessible Footprint", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    Text("App Footprint", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
 
                                     SpecRow("Internal Cache", DeviceDiagnosticsEngine.formatBytes(storage.appInternalCacheBytes))
                                     SpecRow("External Cache", DeviceDiagnosticsEngine.formatBytes(storage.appExternalCacheBytes))
-                                    SpecRow("App Database & Files", DeviceDiagnosticsEngine.formatBytes(storage.appFilesBytes))
+                                    SpecRow("Database & Files", DeviceDiagnosticsEngine.formatBytes(storage.appFilesBytes))
 
-                                    HorizontalDivider(color = DarkSurfaceBorder)
+                                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Total App Footprint", style = MaterialTheme.typography.labelLarge, color = NeonCyan)
-                                        Text(storage.totalAppFootprintFormatted, style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = NeonCyan)
+                                        Text("Total", style = MaterialTheme.typography.labelLarge, color = ZeroXAccentSoft)
+                                        Text(storage.totalAppFootprintFormatted, style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = ZeroXAccentSoft)
                                     }
 
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -446,7 +458,7 @@ fun ScanScreen(
                                             border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.45f)),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                         ) {
                                             Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = NeonRed, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
@@ -462,22 +474,22 @@ fun ScanScreen(
                                                 }
                                             },
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, DarkSurfaceBorderBright),
+                                            border = BorderStroke(1.dp, SurfaceTitaniumBorderBright),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                         ) {
-                                            Text("System Storage", color = NeonCyan, style = MaterialTheme.typography.labelMedium)
+                                            Text("System Storage", color = ZeroXAccentSoft, style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
 
                                 if (storage.largestAccessibleFiles.isNotEmpty()) {
-                                    SectionLabel(text = "Largest Accessible Files in Sandbox", accentColor = NeonCyan)
+                                    SectionLabel(text = "Largest Files", accentColor = ZeroXAccentBright)
                                     storage.largestAccessibleFiles.forEach { file ->
                                         GameBoostSurfaceCard(
-                                            containerColor = DarkSurfaceElevated,
-                                            borderColor = DarkSurfaceBorder,
+                                            containerColor = SurfaceTitaniumElevated,
+                                            borderColor = SurfaceTitaniumBorder,
                                             contentPadding = PaddingValues(12.dp)
                                         ) {
                                             Row(
@@ -489,20 +501,26 @@ fun ScanScreen(
                                                     Text(file.name, style = MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(file.directoryCategory, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                                                 }
-                                                Text(file.sizeFormatted, style = TelemetryMonoStyle.copy(fontSize = 12.sp), color = NeonCyan)
+                                                Text(file.sizeFormatted, style = TelemetryMonoStyle.copy(fontSize = 12.sp), color = ZeroXAccentSoft)
                                             }
                                         }
                                     }
                                 }
 
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurfaceElevated,
+                                    containerColor = SurfaceTitaniumElevated,
                                     borderColor = NeonGreen.copy(alpha = 0.25f),
-                                    contentPadding = PaddingValues(14.dp)
+                                    contentPadding = PaddingValues(12.dp)
                                 ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                                        Icon(Icons.Default.Info, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(18.dp))
-                                        Text(text = storage.cleanupGuidance, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                                        Icon(Icons.Default.Info, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            text = storage.cleanupGuidance,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -516,12 +534,7 @@ fun ScanScreen(
                     // TAB 2: TOUCHSCREEN TEST LAB
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            SectionLabel(text = "Interactive Touchscreen Test Canvas", accentColor = NeonCyan)
-                            Text(
-                                "Test touch coordinates, screen-edge registration, and swipe velocity within ZeroX Boost.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
+                            SectionLabel(text = "Touch Canvas", accentColor = ZeroXAccentBright)
 
                             TouchTestCanvas(
                                 edgeState = edgeResponseState,
@@ -530,17 +543,17 @@ fun ScanScreen(
                             )
 
                             GameBoostSurfaceCard(
-                                containerColor = DarkSurface,
-                                borderColor = DarkSurfaceBorder
+                                containerColor = SurfaceTitanium,
+                                borderColor = SurfaceTitaniumBorder
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Screen-Edge Response Verification", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                                    TextButton(onClick = onResetEdgeTests, modifier = Modifier.heightIn(min = 40.dp)) {
-                                        Text("Reset", color = NeonCyan, style = MaterialTheme.typography.labelMedium)
+                                    Text("Edge Check", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    TextButton(onClick = onResetEdgeTests, modifier = Modifier.heightIn(min = 48.dp)) {
+                                        Text("Reset", color = ZeroXAccentSoft, style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
 
@@ -553,9 +566,9 @@ fun ScanScreen(
 
                                 Text(
                                     text = if (edgeResponseState.allEdgesTested)
-                                        "All 4 display edges respond to touch inputs. Edge gestures & sidebar triggers will operate reliably."
+                                        "All 4 edges verified."
                                     else
-                                        "Touch each glowing edge boundary inside the canvas above to confirm touch sensor registration up to the bezel.",
+                                        "Touch all 4 glowing edges in the canvas above.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (edgeResponseState.allEdgesTested) NeonGreen else TextSecondary
                                 )
@@ -563,14 +576,14 @@ fun ScanScreen(
 
                             if (lastSwipeResult != null) {
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = NeonCyan.copy(alpha = 0.35f)
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = ZeroXAccentBright.copy(alpha = 0.35f)
                                 ) {
-                                    Text("Last Measured Swipe Telemetry", style = MaterialTheme.typography.titleSmall, color = NeonCyan)
+                                    Text("Last Swipe", style = MaterialTheme.typography.titleSmall, color = ZeroXAccentSoft)
                                     SpecRow("Distance", "${lastSwipeResult.distancePx.toInt()} px")
                                     SpecRow("Duration", "${lastSwipeResult.durationMs} ms")
                                     SpecRow("Velocity", "${lastSwipeResult.velocityPxPerSec.toInt()} px/sec")
-                                    SpecRow("Touch Event", if (lastSwipeResult.wasInterrupted) "Interrupted" else "Clean Event")
+                                    SpecRow("Event", if (lastSwipeResult.wasInterrupted) "Interrupted" else "Clean")
                                 }
                             }
                         }
@@ -586,8 +599,8 @@ fun ScanScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (display != null) {
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = DarkSurfaceBorder
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = SurfaceTitaniumBorder
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -595,46 +608,58 @@ fun ScanScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.DisplaySettings, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
-                                            Text("Display Panel Telemetry", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                            Icon(Icons.Default.DisplaySettings, contentDescription = null, tint = ZeroXAccentBright, modifier = Modifier.size(20.dp))
+                                            Text("Display", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                         }
-                                        StatusPillBadge(text = "${display.currentRefreshRateHz.toInt()} Hz Active", color = NeonGreen, showDot = false)
+                                        StatusPillBadge(text = "${display.currentRefreshRateHz.toInt()} Hz", color = NeonGreen, showDot = false)
                                     }
 
-                                    SpecRow("Resolution (Physical)", display.resolutionPx)
-                                    SpecRow("Resolution (Layout)", display.resolutionDp)
-                                    SpecRow("Density Scale / DPI", "${display.densityDpi} DPI (${display.densityCategory})")
-                                    SpecRow("Color Gamut & HDR", display.hdrTypes)
+                                    SpecRow("Resolution", display.resolutionPx)
+                                    SpecRow("Layout Size", display.resolutionDp)
+                                    SpecRow("Density", "${display.densityDpi} DPI (${display.densityCategory})")
+                                    SpecRow("HDR / Gamut", display.hdrTypes)
 
-                                    HorizontalDivider(color = DarkSurfaceBorder)
+                                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
-                                    Text("Supported Hardware Refresh Modes", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                                    Text("Refresh Modes", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         display.supportedModes.take(4).forEach { mode ->
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = DarkSurfaceElevated,
-                                                border = BorderStroke(1.dp, DarkSurfaceBorder),
+                                                color = SurfaceTitaniumElevated,
+                                                border = BorderStroke(1.dp, SurfaceTitaniumBorder),
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("${mode.refreshRateHz.toInt()} Hz", style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = NeonCyan)
+                                                    Text("${mode.refreshRateHz.toInt()} Hz", style = TelemetryMonoStyle.copy(fontSize = 13.sp), color = ZeroXAccentSoft)
                                                     Text("${mode.widthPx}p", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                                                 }
                                             }
                                         }
                                     }
 
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = DarkSurfaceElevated,
-                                        border = BorderStroke(1.dp, DarkSurfaceBorder)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showDisplayNote = !showDisplayNote },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Text("Panel Note", style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft)
+                                        Icon(
+                                            imageVector = if (showDisplayNote) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = null,
+                                            tint = ZeroXAccentSoft,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = showDisplayNote) {
                                         Text(
                                             text = display.educationalNote,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
-                                            modifier = Modifier.padding(10.dp)
+                                            color = TextSecondary
                                         )
                                     }
                                 }
@@ -644,8 +669,8 @@ fun ScanScreen(
 
                             if (battery != null) {
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = DarkSurfaceBorder
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = SurfaceTitaniumBorder
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -654,21 +679,38 @@ fun ScanScreen(
                                     ) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.BatteryChargingFull, contentDescription = null, tint = NeonGreen, modifier = Modifier.size(20.dp))
-                                            Text("Battery Telemetry", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                            Text("Battery", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                         }
                                         StatusPillBadge(text = "${battery.levelPercent}%", color = NeonGreen, showDot = false)
                                     }
 
-                                    SpecRow("Power State", "${battery.status} (${battery.powerSource})")
+                                    SpecRow("Power", "${battery.status} (${battery.powerSource})")
                                     val hasTemp = battery.temperatureC > 0f
-                                    SpecRow("Sensor Temperature", if (hasTemp) "${battery.temperatureC}°C" else "N/A")
-                                    SpecRow("Measured Voltage", if (battery.voltageVolts != null) "${battery.voltageVolts} V" else "Unavailable")
-                                    SpecRow("Instantaneous Current", if (battery.currentMilliAmperes != null) "${battery.currentMilliAmperes} mA" else "Unsupported by OEM")
-                                    SpecRow("Health Category", battery.healthCategory)
+                                    SpecRow("Temperature", if (hasTemp) "${battery.temperatureC}°C" else "N/A")
+                                    SpecRow("Voltage", if (battery.voltageVolts != null) "${battery.voltageVolts} V" else "N/A")
+                                    SpecRow("Current", if (battery.currentMilliAmperes != null) "${battery.currentMilliAmperes} mA" else "N/A")
+                                    SpecRow("Health", battery.healthCategory)
 
-                                    HorizontalDivider(color = DarkSurfaceBorder)
-
-                                    Text(text = battery.healthDisclaimer, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showBatteryNote = !showBatteryNote },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Sensor Note", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                        Icon(
+                                            imageVector = if (showBatteryNote) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = null,
+                                            tint = TextMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = showBatteryNote) {
+                                        Text(text = battery.healthDisclaimer, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                    }
                                 }
                             }
                         }
@@ -684,20 +726,20 @@ fun ScanScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (system != null) {
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = DarkSurfaceBorder
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = SurfaceTitaniumBorder
                                 ) {
-                                    Text("Android Platform Compatibility", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                    Text("Platform", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
 
-                                    SpecRow("Android Version & SDK", "Android ${system.androidVersion} (API ${system.sdkInt})")
+                                    SpecRow("Android", "Android ${system.androidVersion} (API ${system.sdkInt})")
                                     SpecRow("Security Patch", system.securityPatch)
-                                    SpecRow("PowerManager Thermal API", if (system.thermalStatusApiAvailable) "Supported" else "Unsupported")
-                                    SpecRow("Thermal Headroom API", if (system.thermalHeadroomApiAvailable) "Supported (API 30+)" else "Unsupported")
-                                    SpecRow("Overlay Permission", if (system.overlayPermissionGranted) "Granted" else "Requires Permission")
+                                    SpecRow("Thermal API", if (system.thermalStatusApiAvailable) "Supported" else "Unsupported")
+                                    SpecRow("Headroom API", if (system.thermalHeadroomApiAvailable) "Supported" else "Unsupported")
+                                    SpecRow("Overlay", if (system.overlayPermissionGranted) "Granted" else "Not Granted")
 
                                     if (!system.overlayPermissionGranted) {
                                         PrimaryGradientButton(
-                                            text = "Grant Overlay Permission",
+                                            text = "Grant Overlay",
                                             onClick = {
                                                 try {
                                                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
@@ -708,8 +750,26 @@ fun ScanScreen(
                                         )
                                     }
 
-                                    HorizontalDivider(color = DarkSurfaceBorder)
-                                    Text(system.sandboxExplanations, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showSystemNotes = !showSystemNotes },
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Platform Notes", style = MaterialTheme.typography.labelSmall, color = ZeroXAccentSoft)
+                                        Icon(
+                                            imageVector = if (showSystemNotes) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = null,
+                                            tint = ZeroXAccentSoft,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = showSystemNotes) {
+                                        Text(system.sandboxExplanations, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
                                 }
                             } else {
                                 GameBoostLoadingSkeleton(itemCount = 2)
@@ -717,15 +777,15 @@ fun ScanScreen(
 
                             if (report != null) {
                                 GameBoostSurfaceCard(
-                                    containerColor = DarkSurface,
-                                    borderColor = NeonCyan.copy(alpha = 0.35f)
+                                    containerColor = SurfaceTitanium,
+                                    borderColor = ZeroXAccentBright.copy(alpha = 0.35f)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Complete Diagnostic Report", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                        Text("Summary Report", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             IconButton(
                                                 onClick = {
@@ -733,9 +793,9 @@ fun ScanScreen(
                                                     clipboard.setPrimaryClip(ClipData.newPlainText("ZeroX Boost Report", report.exportableText))
                                                     Toast.makeText(context, "Report copied to clipboard", Toast.LENGTH_SHORT).show()
                                                 },
-                                                modifier = Modifier.size(44.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
-                                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = NeonCyan)
+                                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = ZeroXAccentSoft)
                                             }
                                             IconButton(
                                                 onClick = {
@@ -750,9 +810,9 @@ fun ScanScreen(
                                                         Toast.makeText(context, "No compatible share app found", Toast.LENGTH_SHORT).show()
                                                     }
                                                 },
-                                                modifier = Modifier.size(44.dp)
+                                                modifier = Modifier.size(48.dp)
                                             ) {
-                                                Icon(Icons.Default.Share, contentDescription = "Share", tint = NeonCyan)
+                                                Icon(Icons.Default.Share, contentDescription = "Share", tint = ZeroXAccentSoft)
                                             }
                                         }
                                     }
@@ -762,12 +822,12 @@ fun ScanScreen(
                                     Text(report.batterySummary, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     Text(report.thermalSummary, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
 
-                                    HorizontalDivider(color = DarkSurfaceBorder)
+                                    HorizontalDivider(color = SurfaceTitaniumBorder)
 
                                     Text("Recommended Actions", style = MaterialTheme.typography.labelMedium, color = NeonGreen)
                                     report.recommendedActions.forEach { act ->
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text("•", color = NeonCyan)
+                                            Text("•", color = ZeroXAccentBright)
                                             Text(act, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                                         }
                                     }
@@ -788,8 +848,8 @@ fun EdgeStatusBadge(modifier: Modifier = Modifier, label: String, passed: Boolea
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = if (passed) NeonGreen.copy(alpha = 0.14f) else DarkSurfaceElevated,
-        border = BorderStroke(1.dp, if (passed) NeonGreen.copy(alpha = 0.45f) else DarkSurfaceBorder)
+        color = if (passed) NeonGreen.copy(alpha = 0.14f) else SurfaceTitaniumElevated,
+        border = BorderStroke(1.dp, if (passed) NeonGreen.copy(alpha = 0.45f) else SurfaceTitaniumBorder)
     ) {
         Column(
             modifier = Modifier.padding(8.dp),
@@ -807,6 +867,21 @@ fun EdgeStatusBadge(modifier: Modifier = Modifier, label: String, passed: Boolea
     }
 }
 
+internal fun detectEdgesHit(
+    position: Offset,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    edgeThresholdPx: Float
+): List<String> {
+    if (canvasWidth <= 0f || canvasHeight <= 0f || edgeThresholdPx <= 0f) return emptyList()
+    val hits = mutableListOf<String>()
+    if (position.x <= edgeThresholdPx) hits.add("left")
+    if (position.x >= canvasWidth - edgeThresholdPx) hits.add("right")
+    if (position.y <= edgeThresholdPx) hits.add("top")
+    if (position.y >= canvasHeight - edgeThresholdPx) hits.add("bottom")
+    return hits
+}
+
 @Composable
 fun TouchTestCanvas(
     edgeState: EdgeResponseState,
@@ -822,35 +897,38 @@ fun TouchTestCanvas(
             .fillMaxWidth()
             .height(260.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(DarkSurface)
+            .background(SurfaceTitanium)
             .border(
                 1.5.dp,
-                if (edgeState.allEdgesTested) NeonGreen else DarkSurfaceBorderBright,
+                if (edgeState.allEdgesTested) NeonGreen else SurfaceTitaniumBorderBright,
                 RoundedCornerShape(18.dp)
             )
             .pointerInput(Unit) {
+                val edgeThreshold = 24.dp.toPx()
                 detectDragGestures(
                     onDragStart = { offset ->
                         swipeStartTime = System.currentTimeMillis()
                         totalSwipeDist = 0f
                         touchPositions = listOf(offset)
 
-                        val edgeThreshold = 36f
-                        if (offset.x <= edgeThreshold) onRecordEdgeHit("left")
-                        if (offset.x >= size.width - edgeThreshold) onRecordEdgeHit("right")
-                        if (offset.y <= edgeThreshold) onRecordEdgeHit("top")
-                        if (offset.y >= size.height - edgeThreshold) onRecordEdgeHit("bottom")
+                        detectEdgesHit(
+                            position = offset,
+                            canvasWidth = size.width.toFloat(),
+                            canvasHeight = size.height.toFloat(),
+                            edgeThresholdPx = edgeThreshold
+                        ).forEach(onRecordEdgeHit)
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         touchPositions = listOf(change.position)
                         totalSwipeDist += hypot(dragAmount.x, dragAmount.y)
 
-                        val edgeThreshold = 36f
-                        if (change.position.x <= edgeThreshold) onRecordEdgeHit("left")
-                        if (change.position.x >= size.width - edgeThreshold) onRecordEdgeHit("right")
-                        if (change.position.y <= edgeThreshold) onRecordEdgeHit("top")
-                        if (change.position.y >= size.height - edgeThreshold) onRecordEdgeHit("bottom")
+                        detectEdgesHit(
+                            position = change.position,
+                            canvasWidth = size.width.toFloat(),
+                            canvasHeight = size.height.toFloat(),
+                            edgeThresholdPx = edgeThreshold
+                        ).forEach(onRecordEdgeHit)
                     },
                     onDragEnd = {
                         val duration = (System.currentTimeMillis() - swipeStartTime).coerceAtLeast(1L)
@@ -886,22 +964,22 @@ fun TouchTestCanvas(
             val edgeThickness = 24.dp.toPx()
 
             drawRect(
-                color = if (edgeState.leftEdgeHit) NeonGreen.copy(alpha = 0.35f) else NeonCyan.copy(alpha = 0.14f),
+                color = if (edgeState.leftEdgeHit) NeonGreen.copy(alpha = 0.35f) else ZeroXAccentBright.copy(alpha = 0.16f),
                 topLeft = Offset(0f, 0f),
                 size = androidx.compose.ui.geometry.Size(edgeThickness, h)
             )
             drawRect(
-                color = if (edgeState.rightEdgeHit) NeonGreen.copy(alpha = 0.35f) else NeonCyan.copy(alpha = 0.14f),
+                color = if (edgeState.rightEdgeHit) NeonGreen.copy(alpha = 0.35f) else ZeroXAccentBright.copy(alpha = 0.16f),
                 topLeft = Offset(w - edgeThickness, 0f),
                 size = androidx.compose.ui.geometry.Size(edgeThickness, h)
             )
             drawRect(
-                color = if (edgeState.topEdgeHit) NeonGreen.copy(alpha = 0.35f) else NeonCyan.copy(alpha = 0.14f),
+                color = if (edgeState.topEdgeHit) NeonGreen.copy(alpha = 0.35f) else ZeroXAccentBright.copy(alpha = 0.16f),
                 topLeft = Offset(0f, 0f),
                 size = androidx.compose.ui.geometry.Size(w, edgeThickness)
             )
             drawRect(
-                color = if (edgeState.bottomEdgeHit) NeonGreen.copy(alpha = 0.35f) else NeonCyan.copy(alpha = 0.14f),
+                color = if (edgeState.bottomEdgeHit) NeonGreen.copy(alpha = 0.35f) else ZeroXAccentBright.copy(alpha = 0.16f),
                 topLeft = Offset(0f, h - edgeThickness),
                 size = androidx.compose.ui.geometry.Size(w, edgeThickness)
             )
@@ -909,21 +987,21 @@ fun TouchTestCanvas(
             val gridStep = 40.dp.toPx()
             var x = gridStep
             while (x < w) {
-                drawLine(color = DarkSurfaceBorder.copy(alpha = 0.45f), start = Offset(x, 0f), end = Offset(x, h), strokeWidth = 1f)
+                drawLine(color = SurfaceTitaniumBorder.copy(alpha = 0.45f), start = Offset(x, 0f), end = Offset(x, h), strokeWidth = 1f)
                 x += gridStep
             }
             var y = gridStep
             while (y < h) {
-                drawLine(color = DarkSurfaceBorder.copy(alpha = 0.45f), start = Offset(0f, y), end = Offset(w, y), strokeWidth = 1f)
+                drawLine(color = SurfaceTitaniumBorder.copy(alpha = 0.45f), start = Offset(0f, y), end = Offset(w, y), strokeWidth = 1f)
                 y += gridStep
             }
 
             touchPositions.forEach { pos ->
-                drawCircle(color = NeonCyan.copy(alpha = 0.35f), radius = 48.dp.toPx(), center = pos)
-                drawCircle(color = NeonCyan, radius = 24.dp.toPx(), center = pos, style = Stroke(width = 3.dp.toPx()))
+                drawCircle(color = ZeroXAccentBright.copy(alpha = 0.35f), radius = 48.dp.toPx(), center = pos)
+                drawCircle(color = ZeroXAccentBright, radius = 24.dp.toPx(), center = pos, style = Stroke(width = 3.dp.toPx()))
                 drawCircle(color = Color.White, radius = 6.dp.toPx(), center = pos)
-                drawLine(color = NeonCyan, start = Offset(pos.x - 32.dp.toPx(), pos.y), end = Offset(pos.x + 32.dp.toPx(), pos.y), strokeWidth = 1.5f)
-                drawLine(color = NeonCyan, start = Offset(pos.x, pos.y - 32.dp.toPx()), end = Offset(pos.x, pos.y + 32.dp.toPx()), strokeWidth = 1.5f)
+                drawLine(color = ZeroXAccentBright, start = Offset(pos.x - 32.dp.toPx(), pos.y), end = Offset(pos.x + 32.dp.toPx(), pos.y), strokeWidth = 1.5f)
+                drawLine(color = ZeroXAccentBright, start = Offset(pos.x, pos.y - 32.dp.toPx()), end = Offset(pos.x, pos.y + 32.dp.toPx()), strokeWidth = 1.5f)
             }
         }
 
@@ -934,8 +1012,8 @@ fun TouchTestCanvas(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = DarkBackground.copy(alpha = 0.88f),
-                border = BorderStroke(1.dp, DarkSurfaceBorder)
+                color = GlassSteel.copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, SurfaceTitaniumBorder)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(
@@ -944,7 +1022,7 @@ fun TouchTestCanvas(
                         else
                             "Touch or drag across canvas to test",
                         style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                        color = NeonCyan
+                        color = ZeroXAccentSoft
                     )
                     Text(
                         text = "Edges Registered: ${listOf(edgeState.leftEdgeHit, edgeState.rightEdgeHit, edgeState.topEdgeHit, edgeState.bottomEdgeHit).count { it }}/4",
@@ -966,7 +1044,7 @@ fun DiagnosticResultCard(item: DiagnosticItem) {
     }
 
     GameBoostSurfaceCard(
-        containerColor = DarkSurface,
+        containerColor = SurfaceTitanium,
         borderColor = color.copy(alpha = 0.35f),
         contentPadding = PaddingValues(14.dp)
     ) {

@@ -16,7 +16,8 @@ enum class AppPermissionType {
     OVERLAY,
     NOTIFICATIONS,
     WRITE_SETTINGS,
-    DND_ACCESS
+    DND_ACCESS,
+    BATTERY_OPTIMIZATION
 }
 
 enum class PermissionStatus(val label: String) {
@@ -60,6 +61,9 @@ data class PermissionAuditResult(
 
     val hasDndAccess: Boolean
         get() = items.firstOrNull { it.type == AppPermissionType.DND_ACCESS }?.status != PermissionStatus.NOT_GRANTED
+
+    val hasUnrestrictedBattery: Boolean
+        get() = items.firstOrNull { it.type == AppPermissionType.BATTERY_OPTIMIZATION }?.status != PermissionStatus.NOT_GRANTED
 }
 
 object PermissionManager {
@@ -75,6 +79,7 @@ object PermissionManager {
         val notifStatus = getPermissionStatus(context, AppPermissionType.NOTIFICATIONS, sdkInt)
         val writeStatus = getPermissionStatus(context, AppPermissionType.WRITE_SETTINGS, sdkInt)
         val dndStatus = getPermissionStatus(context, AppPermissionType.DND_ACCESS, sdkInt)
+        val batteryOptStatus = getPermissionStatus(context, AppPermissionType.BATTERY_OPTIMIZATION, sdkInt)
 
         val notifPermanentlyDenied = if (
             notifStatus == PermissionStatus.NOT_GRANTED &&
@@ -138,6 +143,16 @@ object PermissionManager {
                 isRequiredForOverlay = false,
                 isRuntimePermission = false,
                 status = dndStatus
+            ),
+            PermissionDescriptor(
+                type = AppPermissionType.BATTERY_OPTIMIZATION,
+                title = "Unrestricted Background Power",
+                featurePurpose = "Optional Frame & Telemetry Stability",
+                rationale = "Optional. Prevents Android Doze from throttling background frame-pacing telemetry, Wi-Fi latency lock, and the floating sidebar during long matches.",
+                settingsStepHint = "Open Battery Optimization settings, switch filter to 'All apps', select ZeroX Boost, and set it to 'Don't optimize' / 'Unrestricted'.",
+                isRequiredForOverlay = false,
+                isRuntimePermission = false,
+                status = batteryOptStatus
             )
         )
         return PermissionAuditResult(list)
@@ -195,6 +210,19 @@ object PermissionManager {
                         false
                     }
                     if (allowed) PermissionStatus.GRANTED else PermissionStatus.NOT_GRANTED
+                }
+            }
+            AppPermissionType.BATTERY_OPTIMIZATION -> {
+                if (sdkInt < Build.VERSION_CODES.M) {
+                    PermissionStatus.NOT_APPLICABLE
+                } else {
+                    val ignoring = try {
+                        val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                        pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (ignoring) PermissionStatus.GRANTED else PermissionStatus.NOT_GRANTED
                 }
             }
         }
@@ -258,6 +286,11 @@ object PermissionManager {
             AppPermissionType.DND_ACCESS -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     intents.add(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                }
+            }
+            AppPermissionType.BATTERY_OPTIMIZATION -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    intents.add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
             }
         }

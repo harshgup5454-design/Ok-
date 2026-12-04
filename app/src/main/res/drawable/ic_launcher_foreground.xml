@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/gameboost_logo"
+        android:drawable="@drawable/img_zerox_logo"
         android:gravity="center" />
 </layer-list>

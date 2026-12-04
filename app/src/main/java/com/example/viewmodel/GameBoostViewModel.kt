@@ -146,12 +146,26 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
     private val _protectionStatus = MutableStateFlow(GamingProtectionStatus())
     val protectionStatus: StateFlow<GamingProtectionStatus> = _protectionStatus.asStateFlow()
 
+    private val _deviceHealthReport = MutableStateFlow<DeviceHealthReport?>(null)
+    val deviceHealthReport: StateFlow<DeviceHealthReport?> = _deviceHealthReport.asStateFlow()
+
+    private val _cpuTelemetry = MutableStateFlow(CpuTelemetryEngine.initialSnapshot())
+    val cpuTelemetry: StateFlow<CpuTelemetrySnapshot> = _cpuTelemetry.asStateFlow()
+
     val overlayConfig: StateFlow<OverlayConfig> = OverlayPreferences.config
 
     init {
         OverlayPreferences.load(application)
         viewModelScope.launch {
             gameSpaceRepository.initializeDefaultsIfNeeded()
+            gameSpaceRepository.deduplicateAdvisorRecommendations()
+            val persistedDismissed = gameSpaceRepository.getAllAdvisorRecommendations()
+                .filter { it.isDismissed }
+                .map { it.ruleId }
+                .toSet()
+            if (persistedDismissed.isNotEmpty()) {
+                _dismissedRuleIds.update { it + persistedDismissed }
+            }
         }
     }
 
@@ -265,6 +279,21 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
         SmartGamingManager.updateNetworkTelemetry(_networkStats.value)
         SmartGamingManager.refreshUsageAccessStatus(context)
 
+        val healthReport = ZeroXSmartIntelligenceEngine.collectAndEvaluate(
+            context = context,
+            existingNetworkStats = _networkStats.value,
+            sessionSeconds = _benchmarkSeconds.value,
+            longSessionThresholdMinutes = overlayConfig.value.longSessionReminderMinutes,
+            statsOverride = stats
+        )
+        _deviceHealthReport.update { healthReport }
+
+        val cpuSnapshot = CpuTelemetryEngine.collectSnapshot(
+            context = context,
+            deviceStats = stats
+        )
+        _cpuTelemetry.update { cpuSnapshot }
+
         refreshDiagnosticsInternal(context, stats)
         evaluateAdvisorRules()
         stats
@@ -296,7 +325,10 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetDismissedAdvisorRules() {
         _dismissedRuleIds.update { emptySet() }
-        evaluateAdvisorRules()
+        viewModelScope.launch {
+            gameSpaceRepository.resetDismissedAdvisorRecommendations()
+            evaluateAdvisorRules()
+        }
     }
 
     fun refreshDiagnostics(context: Context) {
@@ -950,6 +982,18 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
         startThermalStatus = initialStats.powerManagerThermalStatus
 
         currentSnapshots.clear()
+        val initialNet = _networkStats.value
+        currentSnapshots.add(
+            TelemetrySnapshot(
+                elapsedSeconds = 0,
+                batteryTempC = initialStats.batteryTemperatureC,
+                thermalStatus = initialStats.powerManagerThermalStatus,
+                availRamGb = initialStats.availableMemoryGb,
+                pingMs = initialNet.pingMs,
+                jitterMs = initialNet.jitterMs,
+                refreshRateHz = initialStats.displayRefreshRate
+            )
+        )
         _benchmarkSeconds.update { 0 }
         _isBenchmarking.update { true }
         GamingOverlayService.setViewModelTelemetryActive(true)
@@ -1004,20 +1048,35 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
         benchmarkJob = null
         _activeMonitoredGame.update { null }
         GamingOverlayService.stopAutoStartedOverlay(context)
-
-        val snapshots = currentSnapshots.toList()
-        if (snapshots.isEmpty()) {
-            viewModelScope.launch {
-                if (SmartGamingManager.autopilotState.value.isSessionActive) {
-                    SmartGamingManager.stopSmartGamingSession(context, database)
-                    refreshDeviceControlData(context)
-                }
-            }
-            return
-        }
+        QuickBoostEngine.restoreIfActive(context)
 
         val endTime = System.currentTimeMillis()
         val endStats = DeviceMonitor.getDeviceStats(context)
+        val endNet = _networkStats.value
+        val actualElapsedSeconds = if (activeSessionStartTimeMs > 0L) {
+            ((endTime - activeSessionStartTimeMs) / 1000L).toInt()
+                .coerceAtLeast(_benchmarkSeconds.value)
+                .coerceAtLeast(1)
+        } else {
+            _benchmarkSeconds.value.coerceAtLeast(1)
+        }
+        _benchmarkSeconds.update { actualElapsedSeconds }
+
+        if (currentSnapshots.isEmpty() || currentSnapshots.last().elapsedSeconds < actualElapsedSeconds) {
+            currentSnapshots.add(
+                TelemetrySnapshot(
+                    elapsedSeconds = actualElapsedSeconds,
+                    batteryTempC = endStats.batteryTemperatureC,
+                    thermalStatus = endStats.powerManagerThermalStatus,
+                    availRamGb = endStats.availableMemoryGb,
+                    pingMs = endNet.pingMs,
+                    jitterMs = endNet.jitterMs,
+                    refreshRateHz = endStats.displayRefreshRate
+                )
+            )
+        }
+
+        val snapshots = currentSnapshots.toList()
         val startTemp = snapshots.first().batteryTempC
         val peakTemp = snapshots.maxOfOrNull { it.batteryTempC } ?: startTemp
         val avgRam = snapshots.map { it.availRamGb }.average().toFloat()
@@ -1047,7 +1106,7 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
             startTimeMs = if (activeSessionStartTimeMs > 0L) activeSessionStartTimeMs else endTime,
             endTimeMs = endTime,
             autopilotMode = activeAutopilotMode,
-            durationSeconds = _benchmarkSeconds.value,
+            durationSeconds = actualElapsedSeconds,
             startTempC = startTemp,
             peakTempC = peakTemp,
             startBatteryLevel = startBatteryLevel,
@@ -1311,6 +1370,15 @@ class GameBoostViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setAutopilotProfile(profile: ProfileType) {
         SmartGamingManager.setTargetProfile(profile)
+        if (SmartGamingManager.autopilotState.value.isSessionActive ||
+            GamingOverlayService.isServiceRunning.value
+        ) {
+            val ctx = getApplication<Application>()
+            viewModelScope.launch {
+                SmartGamingManager.switchActiveProfile(ctx, profile, database)
+                refreshDeviceControlData(ctx)
+            }
+        }
         val targetPkg = SmartGamingManager.autopilotState.value.targetGamePackage
         if (targetPkg.isNotBlank()) {
             val matchingGame = gameProfiles.value.firstOrNull { it.packageName == targetPkg }

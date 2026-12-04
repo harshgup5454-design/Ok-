@@ -39,12 +39,34 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.nativead.AdChoicesView
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdView
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal fun <T> resolveLoadedNativeAdForState(
+    isDisposed: AtomicBoolean,
+    currentAd: T?,
+    incomingAd: T,
+    destroyAd: (T) -> Unit
+): T? {
+    if (isDisposed.get()) {
+        try {
+            destroyAd(incomingAd)
+        } catch (_: Throwable) {}
+        return null
+    }
+    if (currentAd != null) {
+        try {
+            destroyAd(currentAd)
+        } catch (_: Throwable) {}
+    }
+    return incomingAd
+}
 
 /**
  * Anchored adaptive Google AdMob banner slot.
  * Computes adaptive width directly from measured BoxWithConstraints container bounds so AdView
- * never overflows padded containers, ties pause/resume/destroy to lifecycle, and stays hidden
- * for Pro users, offline state, unconsented state, overlays, active gameplay, and active tools.
+ * never overflows padded containers, ties pause/resume/destroy to lifecycle, keeps lightweight
+ * banners active across Free and Pro plans, and stays hidden for offline state, unconsented
+ * state, overlays, active gameplay, and active tools.
  */
 @Composable
 fun AdMobAdaptiveBannerSlot(
@@ -108,12 +130,12 @@ fun AdMobAdaptiveBannerSlot(
                     AdLoadStatus.LOADED -> NeonGreen.copy(alpha = 0.45f)
                     AdLoadStatus.NO_FILL -> NeonOrange.copy(alpha = 0.45f)
                     AdLoadStatus.FAILED -> NeonRed.copy(alpha = 0.45f)
-                    else -> DarkSurfaceBorder
+                    else -> SurfaceTitaniumBorder
                 },
                 RoundedCornerShape(14.dp)
             )
             .testTag(testTagName),
-        color = DarkSurfaceElevated
+        color = SurfaceTitaniumElevated
     ) {
         Column(
             modifier = Modifier
@@ -134,7 +156,7 @@ fun AdMobAdaptiveBannerSlot(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = DarkSurfaceBorder
+                        color = SurfaceTitaniumBorder
                     ) {
                         Text(
                             text = "AD",
@@ -171,7 +193,7 @@ fun AdMobAdaptiveBannerSlot(
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val measuredWidthDp = maxWidth.value.toInt().takeIf { it > 0 }
+                val measuredWidthDp = maxWidth.value.toInt().takeIf { it > 0 } ?: 360
                 val adaptiveWidthDp = adManager.computeAnchoredAdaptiveWidthDp(context, measuredWidthDp)
 
                 key(adUnitId, reloadKey) {
@@ -262,7 +284,7 @@ fun AdMobAdaptiveBannerSlot(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = NeonCyan
+                            color = ZeroXAccentBright
                         )
                         Text(
                             text = if (adState.isTestMode) "Requesting AdMob test banner..." else "Requesting AdMob banner...",
@@ -290,7 +312,7 @@ fun AdMobAdaptiveBannerSlot(
                         onClick = { reloadKey++ },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text("Retry", fontSize = 10.sp, color = NeonCyan)
+                        Text("Retry", fontSize = 10.sp, color = ZeroXAccentSoft)
                     }
                 }
             }
@@ -329,10 +351,10 @@ fun AdMobNativeSponsoredCard(
     var reloadTrigger by remember { mutableIntStateOf(0) }
     var inFlightKey by remember(adUnitId) { mutableStateOf<String?>(null) }
 
-    var isDisposed = false
+    val isDisposed = remember(adUnitId) { AtomicBoolean(false) }
     DisposableEffect(adUnitId) {
         onDispose {
-            isDisposed = true
+            isDisposed.set(true)
             try {
                 loadedNativeAd?.destroy()
             } catch (_: Throwable) {}
@@ -361,20 +383,20 @@ fun AdMobNativeSponsoredCard(
             adManager.recordNativeStatus(AdLoadStatus.LOADING)
             val adLoader = AdLoader.Builder(context, adUnitId)
                 .forNativeAd { nativeAd ->
-                    if (isDisposed) {
-                        try { nativeAd.destroy() } catch (_: Throwable) {}
-                        return@forNativeAd
-                    }
-                    try {
-                        loadedNativeAd?.destroy()
-                    } catch (_: Throwable) {}
-                    loadedNativeAd = nativeAd
+                    val accepted = resolveLoadedNativeAdForState(
+                        isDisposed = isDisposed,
+                        currentAd = loadedNativeAd,
+                        incomingAd = nativeAd,
+                        destroyAd = { it.destroy() }
+                    ) ?: return@forNativeAd
+                    loadedNativeAd = accepted
                     nativeStatus = AdLoadStatus.LOADED
                     nativeError = null
                     adManager.recordNativeStatus(AdLoadStatus.LOADED)
                 }
                 .withAdListener(object : AdListener() {
                     override fun onAdFailedToLoad(adError: LoadAdError) {
+                        if (isDisposed.get()) return
                         val (classifiedStatus, msg) = classifyAdError(
                             adError.code,
                             adError.message,
@@ -408,10 +430,10 @@ fun AdMobNativeSponsoredCard(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 80.dp)
-            .border(1.dp, DarkSurfaceBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, SurfaceTitaniumBorder, RoundedCornerShape(18.dp))
             .testTag(testTagName),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkSurfaceElevated)
+        colors = CardDefaults.cardColors(containerColor = SurfaceTitaniumElevated)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -424,11 +446,11 @@ fun AdMobNativeSponsoredCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(4.dp),
-                    color = NeonCyan.copy(alpha = 0.15f)
+                    color = ZeroXAccent.copy(alpha = 0.16f)
                 ) {
                     Text(
                         text = "SPONSORED",
-                        color = NeonCyan,
+                        color = ZeroXAccentSoft,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -473,7 +495,7 @@ fun AdMobNativeSponsoredCard(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = NeonCyan
+                            color = ZeroXAccentBright
                         )
                         Text(
                             text = "Loading sponsored gaming recommendation...",
@@ -501,7 +523,7 @@ fun AdMobNativeSponsoredCard(
                         onClick = { reloadTrigger++ },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text("Retry", fontSize = 10.5.sp, color = NeonCyan)
+                        Text("Retry", fontSize = 10.5.sp, color = ZeroXAccentSoft)
                     }
                 }
             }
